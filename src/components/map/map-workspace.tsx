@@ -3,7 +3,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import type { MapSite, MapVehicle } from "@/lib/map";
 import MapEditor, { type MapTarget } from "./map-editor";
@@ -49,6 +49,7 @@ export default function MapWorkspace({
   vehicles: MapVehicle[];
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
   const [editing, setEditing] = useState(false);
   const [target, setTarget] = useState<MapTarget | null>(null);
@@ -115,7 +116,7 @@ export default function MapWorkspace({
             </button>
           ) : (
             <Link
-              href="/login"
+              href={`/login?next=${pathname}`}
               className="rounded-md border border-black/[.12] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-600 dark:border-white/[.18] dark:text-zinc-300"
             >
               Ingresar

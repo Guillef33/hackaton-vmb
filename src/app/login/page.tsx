@@ -31,7 +31,12 @@ export default function LoginPage() {
       return;
     }
 
-    router.replace("/publicar");
+    const next = new URLSearchParams(window.location.search).get("next");
+    const destination = next && next.startsWith("/") && !next.startsWith("//")
+      ? next
+      : "/publicar";
+
+    router.replace(destination);
     router.refresh();
   }
 

@@ -3,13 +3,6 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import {
-  MapContainer,
-  Marker,
-  Popup,
-  TileLayer,
-  useMap,
-} from "react-leaflet";
 import type { MapSite, MapVehicle } from "@/lib/map";
 
 const KIND_COLOR: Record<MapSite["kind"], string> = {
@@ -52,41 +45,6 @@ function vehicleIcon(status: MapVehicle["status"]) {
   });
 }
 
-function FitBounds({
-  sites,
-  vehicles,
-}: {
-  sites: MapSite[];
-  vehicles: MapVehicle[];
-}) {
-  const map = useMap();
-  const didFit = useRef(false);
-
-  useEffect(() => {
-    if (didFit.current) return;
-
-    const points: Array<[number, number]> = [
-      ...sites.map((site) => [site.lat, site.lng] as [number, number]),
-      ...vehicles
-        .filter(
-          (vehicle): vehicle is MapVehicle & { lat: number; lng: number } =>
-            vehicle.lat !== null && vehicle.lng !== null,
-        )
-        .map((vehicle) => [vehicle.lat, vehicle.lng] as [number, number]),
-    ];
-
-    if (points.length === 0) return;
-
-    map.fitBounds(L.latLngBounds(points), {
-      padding: [40, 40],
-      maxZoom: 11,
-    });
-    didFit.current = true;
-  }, [map, sites, vehicles]);
-
-  return null;
-}
-
 export default function FleetMap({
   sites,
   vehicles,
@@ -102,77 +60,132 @@ export default function FleetMap({
   onMoveSite: (id: string, lat: number, lng: number) => void;
   onMoveVehicle: (id: string, lat: number, lng: number) => void;
 }) {
-  const center: [number, number] =
-    sites.length > 0 ? [sites[0].lat, sites[0].lng] : [-38.5, -69.0];
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+  const didFitRef = useRef(false);
+  const handlersRef = useRef({ onSelect, onMoveSite, onMoveVehicle });
+
+  useEffect(() => {
+    handlersRef.current = { onSelect, onMoveSite, onMoveVehicle };
+  }, [onSelect, onMoveSite, onMoveVehicle]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const center: [number, number] =
+      sites.length > 0 ? [sites[0].lat, sites[0].lng] : [-38.5, -69.0];
+
+    const map = L.map(container, {
+      center,
+      zoom: 8,
+      scrollWheelZoom: true,
+      zoomControl: true,
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+    }).addTo(map);
+
+    const layer = L.layerGroup().addTo(map);
+
+    mapRef.current = map;
+    layerRef.current = layer;
+    didFitRef.current = false;
+
+    // Leaflet necesita recalcular el tamaño cuando el contenedor ya está pintado.
+    const timer = window.setTimeout(() => map.invalidateSize(), 100);
+
+    return () => {
+      window.clearTimeout(timer);
+      map.remove();
+      mapRef.current = null;
+      layerRef.current = null;
+    };
+    // El mapa se crea una sola vez; los marcadores se actualizan en el otro efecto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = layerRef.current;
+    if (!map || !layer) return;
+
+    layer.clearLayers();
+
+    for (const site of sites) {
+      const marker = L.marker([site.lat, site.lng], {
+        icon: siteIcon(site.kind),
+        draggable: editing,
+      });
+
+      marker.on("click", () =>
+        handlersRef.current.onSelect({ type: "site", id: site.id }),
+      );
+      marker.on("dragend", () => {
+        const position = marker.getLatLng();
+        handlersRef.current.onMoveSite(site.id, position.lat, position.lng);
+      });
+
+      marker.bindPopup(
+        `<div style="font-size:12px"><strong>${site.name}</strong><br/>${site.kind}<br/>${site.vehicle_count} camiones</div>`,
+      );
+
+      marker.addTo(layer);
+    }
+
+    for (const vehicle of vehicles) {
+      if (vehicle.lat === null || vehicle.lng === null) continue;
+
+      const marker = L.marker([vehicle.lat, vehicle.lng], {
+        icon: vehicleIcon(vehicle.status),
+        draggable: editing,
+      });
+
+      marker.on("click", () =>
+        handlersRef.current.onSelect({ type: "vehicle", id: vehicle.id }),
+      );
+      marker.on("dragend", () => {
+        const position = marker.getLatLng();
+        handlersRef.current.onMoveVehicle(vehicle.id, position.lat, position.lng);
+      });
+
+      marker.bindPopup(
+        `<div style="font-size:12px"><strong>${vehicle.plate}</strong><br/>${vehicle.status}<br/>${vehicle.capacity_tons} t${
+          vehicle.site_name ? `<br/>Cerca de: ${vehicle.site_name}` : ""
+        }</div>`,
+      );
+
+      marker.addTo(layer);
+    }
+
+    if (!didFitRef.current) {
+      const points: Array<[number, number]> = [
+        ...sites.map((site) => [site.lat, site.lng] as [number, number]),
+        ...vehicles
+          .filter(
+            (vehicle): vehicle is MapVehicle & { lat: number; lng: number } =>
+              vehicle.lat !== null && vehicle.lng !== null,
+          )
+          .map((vehicle) => [vehicle.lat, vehicle.lng] as [number, number]),
+      ];
+
+      if (points.length > 0) {
+        map.fitBounds(L.latLngBounds(points), {
+          padding: [40, 40],
+          maxZoom: 11,
+        });
+        didFitRef.current = true;
+      }
+    }
+  }, [sites, vehicles, editing]);
 
   return (
     <div className="h-full w-full overflow-hidden rounded-xl border border-black/[.08] dark:border-white/[.12]">
-      <MapContainer
-        center={center}
-        zoom={8}
-        scrollWheelZoom
-        className="h-full w-full"
-      >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-
-        <FitBounds sites={sites} vehicles={vehicles} />
-
-        {sites.map((site) => (
-          <Marker
-            key={site.id}
-            position={[site.lat, site.lng]}
-            icon={siteIcon(site.kind)}
-            draggable={editing}
-            eventHandlers={{
-              click: () => onSelect({ type: "site", id: site.id }),
-              dragend: (event) => {
-                const position = event.target.getLatLng();
-                onMoveSite(site.id, position.lat, position.lng);
-              },
-            }}
-          >
-            <Popup>
-              <div className="text-sm">
-                <p className="font-semibold">{site.name}</p>
-                <p className="capitalize">{site.kind}</p>
-                <p>{site.vehicle_count} camiones asignados</p>
-              </div>
-            </Popup>
-          </Marker>
-        ))}
-
-        {vehicles.map((vehicle) => {
-          if (vehicle.lat === null || vehicle.lng === null) return null;
-
-          return (
-            <Marker
-              key={vehicle.id}
-              position={[vehicle.lat, vehicle.lng]}
-              icon={vehicleIcon(vehicle.status)}
-              draggable={editing}
-              eventHandlers={{
-                click: () => onSelect({ type: "vehicle", id: vehicle.id }),
-                dragend: (event) => {
-                  const position = event.target.getLatLng();
-                  onMoveVehicle(vehicle.id, position.lat, position.lng);
-                },
-              }}
-            >
-              <Popup>
-                <div className="text-sm">
-                  <p className="font-semibold">{vehicle.plate}</p>
-                  <p>{vehicle.status}</p>
-                  <p>{vehicle.capacity_tons} t</p>
-                  {vehicle.site_name && <p>Cerca de: {vehicle.site_name}</p>}
-                </div>
-              </Popup>
-            </Marker>
-          );
-        })}
-      </MapContainer>
+      <div ref={containerRef} className="h-full w-full" />
     </div>
   );
 }
