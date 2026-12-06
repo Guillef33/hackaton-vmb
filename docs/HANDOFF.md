@@ -495,7 +495,7 @@ Local (build de producción + `next start`):
 - `POST /api/orders` sin sesión → 401.
 - Sign-in de Javier y Matías → 200.
 
-Producción (https://hackaton-vmb.vercel.app, commit `5f51940`):
+Producción (https://hackaton-vmb.vercel.app):
 
 - `GET /api/auth/get-session` → 200 `null`.
 - `GET /publicar` sin sesión → 307 a `/login`.
@@ -504,6 +504,8 @@ Producción (https://hackaton-vmb.vercel.app, commit `5f51940`):
 - `GET /publicar` con sesión → 200.
 - `POST /api/orders` con sesión → 201, `created_by = javierdicamillo@gmail.com`.
 - Sign-out → 200 `{"success":true}`.
+- `GET /inventario` → 200 con 24 productos; canvas WebGL renderizado sin errores de consola.
+- `POST /api/inventory/movements` con sesión → 201; salida mayor al stock → 409.
 
 ---
 
