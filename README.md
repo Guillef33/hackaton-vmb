@@ -43,6 +43,7 @@ Si ya tenés `.neon`, alcanza con `neon env pull`.
 | --- | --- | --- |
 | `/` | Público | Tablero con envíos demo. |
 | `/mapa` | Público | Mapa de la flota (OpenStreetMap + Leaflet). |
+| `/inventario` | Público | Planta 3D interactiva + inventario de almacén. |
 | `/login` | Público | Ingresar o crear cuenta (email + contraseña). |
 | `/publicar` | Requiere sesión | Publicar pedidos con ventana de recepción. |
 | `POST /api/orders` | Requiere sesión | Crea un pedido. |
@@ -58,9 +59,12 @@ scripts/db-migrate.mjs           Aplica el schema con la conexión directa
 src/lib/db.ts                    Pool de pg + attachDatabasePool (Vercel)
 src/lib/orders.ts                Acceso a pedidos y sitios
 src/lib/fleet.ts                 Posiciones de la flota para el mapa
+src/lib/inventory.ts             Inventario, ubicaciones y movimientos
 src/lib/auth/server.ts           createNeonAuth (servidor)
 src/lib/auth/client.ts           createAuthClient (browser)
 src/app/mapa/page.tsx            Mapa de camiones
+src/app/inventario/page.tsx      Planta 3D + dashboard de stock
+src/components/inventory/        Escena Three.js, panel y tabla
 src/app/login/page.tsx           Login / registro
 src/app/publicar/page.tsx        Formulario protegido de pedidos
 src/app/api/auth/[...path]/      Proxy de Neon Auth

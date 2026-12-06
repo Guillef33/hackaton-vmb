@@ -1,0 +1,138 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import IndustrialScene from "./industrial-scene";
+import InventoryPanel from "./inventory-panel";
+import type {
+  InventoryItem,
+  InventoryLocation,
+  InventoryStatus,
+} from "@/lib/inventory";
+
+const MAIN_SECTORS = [
+  { code: "REP-01", key: "repuestos", label: "Repuestos" },
+  { code: "INS-01", key: "insumos", label: "Insumos" },
+  { code: "HER-01", key: "herramientas", label: "Herramientas" },
+  { code: "MAQ-01", key: "maquinaria", label: "Maquinaria" },
+  { code: "REC-01", key: "recepcion", label: "Recepción" },
+  { code: "DES-01", key: "despacho", label: "Despacho" },
+  { code: "EQU-01", key: "equipos", label: "Equipos" },
+];
+
+function worstStatus(items: InventoryItem[]): InventoryStatus {
+  if (items.some((item) => item.status === "out")) return "out";
+  if (items.some((item) => item.status === "low")) return "low";
+  return "ok";
+}
+
+export default function InventoryWorkspace({
+  items,
+  locations,
+}: {
+  items: InventoryItem[];
+  locations: InventoryLocation[];
+}) {
+  const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{
+    code: string;
+    nonce: number;
+  } | null>(null);
+
+  const sectors = useMemo(
+    () =>
+      MAIN_SECTORS.map((sector) => ({
+        code: sector.code,
+        name: sector.label,
+        status: worstStatus(
+          items.filter((item) => item.sector === sector.key),
+        ),
+      })),
+    [items],
+  );
+
+  const selectedLocation =
+    locations.find((location) => location.code === selectedCode) ?? null;
+
+  const panelItems = useMemo(() => {
+    if (!selectedLocation) return [];
+
+    const exact = items.filter(
+      (item) => item.location_code === selectedLocation.code,
+    );
+
+    if (exact.length > 0) return exact;
+
+    return items.filter((item) => item.sector === selectedLocation.sector);
+  }, [items, selectedLocation]);
+
+  function focus(code: string) {
+    setFocusRequest({ code, nonce: Date.now() });
+  }
+
+  function select(code: string | null) {
+    setSelectedCode(code);
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              select(null);
+              focus("overview");
+            }}
+            className="rounded-lg border border-black/[.12] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-black/[.04] dark:border-white/[.18] dark:hover:bg-white/[.06]"
+          >
+            Vista general
+          </button>
+
+          {MAIN_SECTORS.map((sector) => {
+            const location = locations.find(
+              (entry) => entry.code === sector.code,
+            );
+            const active = selectedLocation?.sector === sector.key;
+
+            return (
+              <button
+                key={sector.code}
+                type="button"
+                onClick={() => {
+                  select(sector.code);
+                  focus(sector.code);
+                }}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? "border-orange-500 bg-orange-500/10 text-orange-700 dark:text-orange-300"
+                    : "border-black/[.12] hover:bg-black/[.04] dark:border-white/[.18] dark:hover:bg-white/[.06]"
+                }`}
+                title={location?.name}
+              >
+                {sector.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <IndustrialScene
+          sectors={sectors}
+          onSelect={select}
+          focusRequest={focusRequest}
+        />
+
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          Arrastrá para rotar · rueda para zoom · clic en un objeto para ver su
+          inventario. Los puntos de color indican el peor estado del sector.
+        </p>
+      </div>
+
+      <InventoryPanel
+        location={selectedLocation}
+        items={panelItems}
+        onClose={() => select(null)}
+        onFocus={focus}
+      />
+    </div>
+  );
+}

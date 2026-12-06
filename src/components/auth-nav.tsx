@@ -18,6 +18,12 @@ export default function AuthNav() {
         Mapa
       </Link>
       <Link
+        href="/inventario"
+        className="font-medium transition-opacity hover:opacity-70"
+      >
+        Planta 3D
+      </Link>
+      <Link
         href="/publicar"
         className="font-medium transition-opacity hover:opacity-70"
       >

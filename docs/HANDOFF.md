@@ -20,7 +20,8 @@ qué modelo de datos hay detrás de los dos desafíos y qué conviene hacer desp
 | Publicación de pedidos (protegida) | Funcionando |
 | Mapa de flota (OSM + Leaflet) | Funcionando |
 | Modo claro / oscuro | Funcionando |
-| Origen de datos y tracking | Documentado en la sección 10 |
+| Planta 3D + inventario y movimientos | Funcionando |
+| Origen de datos y tracking | Documentado en la sección 11 |
 | Modelo de datos de los 2 desafíos | Creado con seeds |
 | UI de reprogramación / cobertura de turnos | Pendiente (a propósito) |
 | Migraciones | Manuales (`npm run db:migrate`) |
@@ -286,14 +287,92 @@ escala; para la hackathon sobra.
 
 ---
 
-## 10. Origen de datos y tracking (análisis)
+## 10. Inventario 3D y stock
+
+Ruta pública: **`/inventario`**. Es una planta industrial Oil & Gas navegable en 3D,
+conectada al inventario real de Postgres. La escritura (entradas/salidas) requiere
+sesión; la lectura es pública.
+
+### Arquitectura
+
+| Archivo | Rol |
+| --- | --- |
+| `src/app/inventario/page.tsx` | Server Component: dashboard, workspace, tabla y movimientos. |
+| `src/components/inventory/industrial-scene.tsx` | Three.js: escena, cámara orbital, raycasting, resaltado y etiquetas. |
+| `src/components/inventory/inventory-workspace.tsx` | Estado de selección, navegación por sector y layout. |
+| `src/components/inventory/inventory-panel.tsx` | Panel lateral + formulario de movimientos. |
+| `src/components/inventory/inventory-table.tsx` | Búsqueda y filtros del inventario. |
+| `src/lib/inventory.ts` | Queries, dashboard, transacción de stock y tipos. |
+| `src/app/api/inventory/route.ts` | `GET /api/inventory`. |
+| `src/app/api/inventory/movements/route.ts` | `GET` historial / `POST` movimiento. |
+
+Three.js se usa directo (sin react-three-fiber) con `OrbitControls`. La escena se
+crea una sola vez en un `useEffect`; los cambios de estado (stock, selección) se
+propagan por props/refs, no recreando el canvas.
+
+### Modelo
+
+| Tabla | Rol |
+| --- | --- |
+| `locations` | Ubicaciones físicas: depósito, estantería, máquina, área. Incluye `sector` (clave de la escena) y `site_id`. |
+| `items` | SKU, nombre, categoría, unidad, `stock`, `min_stock`, `location_id`. |
+| `stock_movements` | Ledger append-only: `in`/`out`, cantidad, motivo, usuario, `order_id`/`delivery_id` opcionales. |
+
+El estado se calcula siempre en SQL:
+
+```sql
+case
+  when stock <= 0 then 'out'
+  when stock < min_stock then 'low'
+  else 'ok'
+end
+```
+
+`stock_movements.order_id` y `delivery_id` ya existen para conectar despachos y
+entregas más adelante (por ejemplo, una salida automática al confirmar un
+`delivery`).
+
+### Flujo de un movimiento
+
+1. El usuario selecciona un objeto/sector en el 3D.
+2. El panel muestra los ítems de esa ubicación (o del sector si la ubicación no
+   tiene ítems propios).
+3. El formulario postea a `/api/inventory/movements` con sesión.
+4. El handler abre una transacción: bloquea el ítem, actualiza `stock` con guard
+   `stock + delta >= 0`, inserta el movimiento y commitea.
+5. `router.refresh()` vuelve a traer los datos del Server Component.
+
+Si la salida supera el stock, responde `409` y no toca nada.
+
+### Cómo extender la planta
+
+- **Nuevo ítem:** insertar en `items` con `location_id` existente.
+- **Nueva ubicación:** insertar en `locations` con un `code` único y un `sector`.
+- **Nuevo objeto 3D:** agregarlo en `industrial-scene.tsx`, asignarle
+  `userData.locationCode` y registrar su punto de foco. El panel y los
+  movimientos funcionan sin tocar nada más.
+- **Mantener las claves de sector** (`repuestos`, `insumos`, `herramientas`,
+  `maquinaria`, `recepcion`, `despacho`, `equipos`) sincronizadas entre la DB y
+  la escena.
+
+### Pendiente / próximos pasos
+
+- Conectar `load`/`unload` de camiones con `orders` y `deliveries`.
+- Vista `stock_balances` para consultar saldo por ubicación desde el ledger.
+- Escaneo QR desde el celular para movimientos.
+- Animaciones de camiones/robots y más detalle visual.
+- Tests de la transacción de stock.
+
+---
+
+## 11. Origen de datos y tracking (análisis)
 
 Preguntas abiertas del desafío: **¿de dónde nace la información?** y **¿cómo se
 sigue el minuto a minuto?** Acá quedan las opciones, los supuestos y una
 recomendación para el MVP. La decisión final depende de qué sistemas tenga la
 empresa y de qué datos quiera exponer.
 
-### 10.1 Origen de la información
+### 11.1 Origen de la información
 
 | Fuente | Latencia | Esfuerzo | Cuándo conviene |
 | --- | --- | --- | --- |
@@ -323,7 +402,7 @@ Columnas sugeridas para cuando llegue la integración:
 - Una tabla `data_imports` (archivo, origen, filas, errores, fecha) para auditar
   cada carga.
 
-### 10.2 Tracking minuto a minuto
+### 11.2 Tracking minuto a minuto
 
 | Mecanismo | Frecuencia | Intervención humana | Costo |
 | --- | --- | --- | --- |
@@ -364,7 +443,7 @@ create index vehicle_positions_vehicle_time_idx
 La última posición se puede mantener por trigger o por job, y conviene definir
 retención (30–90 días) por costo y privacidad.
 
-### 10.3 Implicancias para el mapa (para Javier)
+### 11.3 Implicancias para el mapa (para Javier)
 
 - **Proveedor:** OSM + Leaflet sirve para el MVP. Si se necesita más calidad,
   evaluar MapLibre + MapTiler, Mapbox o Google Maps por costo, términos de uso y
@@ -384,7 +463,7 @@ retención (30–90 días) por costo y privacidad.
   El mapa tiene que mostrar la antigüedad del dato, no una posición “fresca”
   inventada.
 
-### 10.4 Supuestos para la hackathon
+### 11.4 Supuestos para la hackathon
 
 - Los pedidos viven hoy en un ERP/TMS, pero para la demo se cargan a mano o por CSV.
 - Los camiones van a tener GPS de flota; si no, app del chofer.
@@ -394,7 +473,7 @@ retención (30–90 días) por costo y privacidad.
 
 ---
 
-## 11. Verificación realizada
+## 12. Verificación realizada
 
 Local (build de producción + `next start`):
 
@@ -404,6 +483,11 @@ Local (build de producción + `next start`):
 - Toggle de tema presente y script anti-flash en el HTML.
 - `GET /publicar` sin sesión → 307 a `/login`.
 - `GET /publicar` con sesión → 200 y lista pedidos.
+- `GET /inventario` → 200 con 24 ítems y los 7 sectores.
+- `GET /api/inventory` → 200, 24 productos, 901 unidades.
+- `POST /api/inventory/movements` sin sesión → 401.
+- `POST /api/inventory/movements` con sesión → 201; entrada 40→42 y salida 42→40.
+- Salida mayor al stock → 409 sin modificar el stock.
 - `GET /api/auth/get-session` → 200 JSON (no 404).
 - `POST /api/auth/sign-up/email` → 200, sesión creada.
 - `POST /api/orders` con sesión → 201, `created_by` = email.
@@ -422,7 +506,7 @@ Producción (https://hackaton-vmb.vercel.app, commit `5f51940`):
 
 ---
 
-## 12. Próximos pasos sugeridos
+## 13. Próximos pasos sugeridos
 
 1. UI de reprogramación con comparación “protegidas vs postergadas”.
 2. Endpoint de sugerencia de reprogramación (prioridad + ventana + actividad).
@@ -431,5 +515,6 @@ Producción (https://hackaton-vmb.vercel.app, commit `5f51940`):
 5. Importador CSV idempotente de pedidos (`code`/`external_id`).
 6. GPS real: `POST /api/vehicles/[id]/position` + tabla `vehicle_positions`.
 7. Mejorar el mapa (proveedor de tiles, clustering, geocercas, sitios y pedidos).
-8. Cambio/recuperación de contraseña y verificación de email.
-9. Tests de los endpoints y de las queries críticas.
+8. Inventario 3D: conectar `load`/`unload` con `orders`/`deliveries`, vista `stock_balances` y escaneo QR.
+9. Cambio/recuperación de contraseña y verificación de email.
+10. Tests de los endpoints y de las queries críticas.

@@ -289,3 +289,115 @@ where w.name = 'Diego Sosa'
   and not exists (
     select 1 from transfers t where t.worker_id = w.id and t.depart_at = date_trunc('hour', now()) + interval '3 hours'
   );
+
+-- ---------------------------------------------------------------------------
+-- Inventario de almacén (gemelo digital 3D)
+-- ---------------------------------------------------------------------------
+
+create table if not exists locations (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  name text not null,
+  kind text not null check (kind in ('depot', 'rack', 'shelf', 'machine', 'area', 'truck')),
+  -- Clave del sector en la escena 3D: repuestos, insumos, herramientas,
+  -- maquinaria, recepcion, despacho, equipos.
+  sector text not null,
+  site_id uuid references sites (id),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists items (
+  id uuid primary key default gen_random_uuid(),
+  sku text not null unique,
+  name text not null,
+  category text not null,
+  description text,
+  unit text not null default 'unidad',
+  stock numeric(12, 3) not null default 0 check (stock >= 0),
+  min_stock numeric(12, 3) not null default 0 check (min_stock >= 0),
+  location_id uuid references locations (id),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists items_location_idx on items (location_id);
+create index if not exists items_category_idx on items (category);
+
+create table if not exists stock_movements (
+  id bigserial primary key,
+  item_id uuid not null references items (id),
+  qty numeric(12, 3) not null check (qty > 0),
+  movement_type text not null check (movement_type in ('in', 'out')),
+  reason text,
+  order_id uuid references orders (id),
+  delivery_id uuid references deliveries (id),
+  created_by text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists stock_movements_item_idx
+  on stock_movements (item_id, created_at desc);
+
+create index if not exists stock_movements_created_idx
+  on stock_movements (created_at desc);
+
+insert into locations (code, name, kind, sector, site_id)
+values
+  ('REP-01', 'Depósito de repuestos', 'depot', 'repuestos', (select id from sites where name = 'Neuquén')),
+  ('REP-R1', 'Estantería A · Repuestos', 'rack', 'repuestos', (select id from sites where name = 'Neuquén')),
+  ('REP-R2', 'Estantería B · Repuestos', 'rack', 'repuestos', (select id from sites where name = 'Neuquén')),
+  ('INS-01', 'Depósito de insumos', 'depot', 'insumos', (select id from sites where name = 'Neuquén')),
+  ('INS-R1', 'Estantería de insumos', 'shelf', 'insumos', (select id from sites where name = 'Neuquén')),
+  ('HER-01', 'Área de herramientas', 'area', 'herramientas', (select id from sites where name = 'Neuquén')),
+  ('MAQ-01', 'Sector de maquinaria', 'machine', 'maquinaria', (select id from sites where name = 'Neuquén')),
+  ('REC-01', 'Recepción de materiales', 'area', 'recepcion', (select id from sites where name = 'Neuquén')),
+  ('DES-01', 'Área de despacho', 'area', 'despacho', (select id from sites where name = 'Neuquén')),
+  ('EQU-01', 'Almacenamiento de equipos', 'area', 'equipos', (select id from sites where name = 'Neuquén'))
+on conflict (code) do nothing;
+
+insert into items (sku, name, category, description, unit, stock, min_stock, location_id)
+values
+  ('VAL-002', 'Válvula de bola 2"', 'Válvulas', 'Acero inoxidable, 1000 psi', 'unidad', 12, 5, (select id from locations where code = 'REP-R1')),
+  ('ROD-6205', 'Rodamiento 6205', 'Rodamientos', 'Rodamiento rígido de bolas', 'unidad', 40, 15, (select id from locations where code = 'REP-R1')),
+  ('SEL-001', 'Sello mecánico 1"', 'Sellos', 'Sello para bomba centrífuga', 'unidad', 8, 10, (select id from locations where code = 'REP-R1')),
+  ('FIL-010', 'Filtro industrial 10 micras', 'Filtros', 'Cartucho de filtración', 'unidad', 25, 8, (select id from locations where code = 'REP-R1')),
+  ('BRI-150', 'Brida 6" 150#', 'Bridas', 'Acero al carbono', 'unidad', 18, 6, (select id from locations where code = 'REP-R2')),
+  ('TOR-M12', 'Tornillería M12 x 60', 'Tornillería', 'Grado 8.8, bulón + tuerca', 'unidad', 500, 200, (select id from locations where code = 'REP-R2')),
+  ('MAN-200', 'Manguera alta presión 2 m', 'Mangueras', 'R2 1/2", 400 bar', 'unidad', 6, 8, (select id from locations where code = 'REP-R2')),
+  ('ACE-15W40', 'Aceite lubricante 15W40', 'Lubricantes', 'Balde 20 L', 'litro', 0, 20, (select id from locations where code = 'REP-R2')),
+  ('MOT-5HP', 'Motor eléctrico 5 HP', 'Motores', 'Trifásico 380 V', 'unidad', 3, 2, (select id from locations where code = 'REP-R2')),
+  ('EPP-CAS', 'Casco de seguridad', 'EPP', 'Clase A, con barbijo', 'unidad', 30, 10, (select id from locations where code = 'REP-R2')),
+  ('ACE-HYD', 'Aceite hidráulico ISO 68', 'Lubricantes', 'Tambor 200 L', 'litro', 120, 40, (select id from locations where code = 'INS-R1')),
+  ('GRA-001', 'Grasa industrial EP2', 'Lubricantes', 'Balde 5 kg', 'kg', 18, 10, (select id from locations where code = 'INS-R1')),
+  ('EPP-GUA', 'Guantes anticorte', 'EPP', 'Nivel 5, par', 'par', 60, 25, (select id from locations where code = 'INS-R1')),
+  ('EPP-ANT', 'Antiparras de seguridad', 'EPP', 'Policarbonato antiempañante', 'unidad', 15, 10, (select id from locations where code = 'INS-R1')),
+  ('SOL-001', 'Solvente limpiador', 'Químicos', 'Bidón 20 L', 'litro', 4, 10, (select id from locations where code = 'INS-R1')),
+  ('PIN-001', 'Pintura epoxi industrial', 'Pinturas', 'Balde 20 L, gris', 'litro', 22, 8, (select id from locations where code = 'INS-R1')),
+  ('HER-LLV', 'Juego de llaves combinadas', 'Herramientas', '1/4" a 1", 14 piezas', 'juego', 5, 2, (select id from locations where code = 'HER-01')),
+  ('HER-TOR', 'Torquímetro 1/2"', 'Herramientas', '20–200 Nm', 'unidad', 2, 2, (select id from locations where code = 'HER-01')),
+  ('HER-MOL', 'Amoladora angular', 'Herramientas', '115 mm, 900 W', 'unidad', 0, 1, (select id from locations where code = 'HER-01')),
+  ('HER-TAL', 'Taladro percutor', 'Herramientas', '13 mm, 750 W', 'unidad', 3, 1, (select id from locations where code = 'HER-01')),
+  ('MAQ-BOM', 'Bomba centrífuga 10 HP', 'Bombas', 'Impulsor 6", 300 m³/h', 'unidad', 1, 1, (select id from locations where code = 'MAQ-01')),
+  ('MAQ-COM', 'Compresor de aire 50 HP', 'Compresores', 'Tornillo rotativo', 'unidad', 0, 1, (select id from locations where code = 'MAQ-01')),
+  ('EQU-TAN', 'Tanque de almacenamiento 5000 L', 'Tanques', 'Acero al carbono, vertical', 'unidad', 2, 1, (select id from locations where code = 'EQU-01')),
+  ('EQU-VAL', 'Válvula de compuerta 4"', 'Válvulas', 'Acero al carbono, 300#', 'unidad', 7, 3, (select id from locations where code = 'EQU-01'))
+on conflict (sku) do nothing;
+
+insert into stock_movements (item_id, qty, movement_type, reason, created_by, created_at)
+select i.id, 20, 'in', 'Recepción de proveedor', 'demo@vmb.local', now() - interval '2 days'
+from items i where i.sku = 'FIL-010'
+  and not exists (select 1 from stock_movements where item_id = i.id);
+
+insert into stock_movements (item_id, qty, movement_type, reason, created_by, created_at)
+select i.id, 5, 'out', 'Consumo de mantenimiento', 'demo@vmb.local', now() - interval '1 day'
+from items i where i.sku = 'ROD-6205'
+  and not exists (select 1 from stock_movements where item_id = i.id);
+
+insert into stock_movements (item_id, qty, movement_type, reason, created_by, created_at)
+select i.id, 2, 'out', 'Despacho a Añelo', 'demo@vmb.local', now() - interval '6 hours'
+from items i where i.sku = 'VAL-002'
+  and not exists (select 1 from stock_movements where item_id = i.id);
+
+insert into stock_movements (item_id, qty, movement_type, reason, created_by, created_at)
+select i.id, 10, 'in', 'Reposición de stock', 'demo@vmb.local', now() - interval '2 hours'
+from items i where i.sku = 'EPP-GUA'
+  and not exists (select 1 from stock_movements where item_id = i.id);
