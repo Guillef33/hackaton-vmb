@@ -2,7 +2,9 @@
 
 Repositorio del equipo 3D para crear una solución de logística para el Hackatón de Vaca Muerta Build.
 
-Base del proyecto: **Next.js 16 (App Router)** + **Neon Postgres**, pensada para desplegar en Vercel.
+Base del proyecto: **Next.js 16 (App Router)** + **Neon Postgres** + **Neon Auth**, pensada para desplegar en Vercel.
+
+El detalle del modelo de datos, los desafíos y las convenciones para agentes está en [`docs/HANDOFF.md`](docs/HANDOFF.md).
 
 ## Requisitos
 
@@ -13,17 +15,15 @@ Base del proyecto: **Next.js 16 (App Router)** + **Neon Postgres**, pensada para
 
 ```bash
 npm install
-neon login          # solo la primera vez
-neon env pull       # escribe DATABASE_URL y DATABASE_URL_UNPOOLED en .env.local
-npm run db:migrate  # crea la tabla shipments y carga datos de ejemplo
+neon login                     # solo la primera vez
+neon link --org-id <org-id> --project-id <project-id> --branch main
+neon deploy                    # provisiona Postgres + Neon Auth y trae envs
+# Agregar NEON_AUTH_COOKIE_SECRET a .env.local (openssl rand -base64 32)
+npm run db:migrate             # crea tablas y carga datos de ejemplo
 npm run dev
 ```
 
-`neon env pull` requiere el proyecto ya vinculado (`.neon`). Si clonás el repo sin `.neon`:
-
-```bash
-neon link --org-id <org-id> --project-id <project-id> --branch main
-```
+Si ya tenés `.neon`, alcanza con `neon env pull`.
 
 ## Variables de entorno
 
@@ -32,41 +32,49 @@ neon link --org-id <org-id> --project-id <project-id> --branch main
 | `DATABASE_URL` | Conexión *pooled*. La usa la app. |
 | `DATABASE_URL_UNPOOLED` | Conexión directa. Solo migraciones y dumps. |
 | `NEON_BRANCH` | Rama de Neon vinculada. |
+| `NEON_AUTH_BASE_URL` | URL de Neon Auth de la rama (la escribe `neon deploy`). |
+| `NEON_AUTH_COOKIE_SECRET` | Secreto de cookies de sesión, 32+ caracteres. |
 
 `.env.example` muestra el formato. `.env.local` nunca se commitea.
+
+## Rutas
+
+| Ruta | Acceso | Qué hace |
+| --- | --- | --- |
+| `/` | Público | Tablero con envíos demo. |
+| `/login` | Público | Ingresar o crear cuenta (email + contraseña). |
+| `/publicar` | Requiere sesión | Publicar pedidos con ventana de recepción. |
+| `POST /api/orders` | Requiere sesión | Crea un pedido. |
+| `GET /api/health` | Público | Healthcheck de Postgres. |
+| `GET/POST /api/shipments` | Público | CRUD mínimo de envíos demo. |
+| `/api/auth/*` | Público | Proxy de Neon Auth. |
 
 ## Estructura
 
 ```
-db/schema.sql              Tabla shipments + datos de ejemplo
-scripts/db-migrate.mjs     Aplica el schema con la conexión directa
-src/lib/db.ts              Pool de pg + attachDatabasePool (Vercel Fluid compute)
-src/lib/shipments.ts       Acceso a datos de envíos
-src/app/page.tsx           Dashboard con listado de envíos
-src/app/api/health/route.ts      GET  /api/health
-src/app/api/shipments/route.ts   GET  /api/shipments
-                                 POST /api/shipments
+db/schema.sql                    Tablas + datos de ejemplo
+scripts/db-migrate.mjs           Aplica el schema con la conexión directa
+src/lib/db.ts                    Pool de pg + attachDatabasePool (Vercel)
+src/lib/orders.ts                Acceso a pedidos y sitios
+src/lib/auth/server.ts           createNeonAuth (servidor)
+src/lib/auth/client.ts           createAuthClient (browser)
+src/app/login/page.tsx           Login / registro
+src/app/publicar/page.tsx        Formulario protegido de pedidos
+src/app/api/auth/[...path]/      Proxy de Neon Auth
+src/app/api/orders/route.ts      POST de pedidos
+src/proxy.ts                     Middleware de sesión
 ```
-
-## API
-
-```bash
-curl http://localhost:3000/api/health
-curl http://localhost:3000/api/shipments
-curl -X POST http://localhost:3000/api/shipments \
-  -H 'Content-Type: application/json' \
-  -d '{"origin":"Añelo","destination":"Cutral Có","cargo":"Tubería","status":"pending"}'
-```
-
-Estados válidos: `pending`, `in_transit`, `delivered`, `cancelled`.
 
 ## Deploy en Vercel
 
-1. Importar el repo en Vercel y verificar que **Framework Preset** sea `Next.js`.
+1. Importar el repo y verificar que **Framework Preset** sea `Next.js`.
    Si el proyecto se creó cuando el repo todavía no tenía la app, queda en `Other`
    y Vercel sirve `public/` como sitio estático: todas las rutas dan 404.
-2. Cargar en *Environment Variables*: `DATABASE_URL`, `DATABASE_URL_UNPOOLED` y `NEON_BRANCH`
+2. Cargar en *Environment Variables*: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`,
+   `NEON_BRANCH`, `NEON_AUTH_BASE_URL` y `NEON_AUTH_COOKIE_SECRET`
    (mismos valores que `.env.local`).
-3. Deploy. Next.js usa Fluid compute por defecto y `attachDatabasePool` libera las
-   conexiones ociosas antes de suspender la función.
-4. Las migraciones se corren localmente con `npm run db:migrate`, no en el build.
+3. Agregar el dominio de producción como trusted domain de Neon Auth:
+   `neon neon-auth domain add https://<tu-dominio>`.
+4. Deploy. Next.js usa Fluid compute y `attachDatabasePool` libera las conexiones
+   ociosas antes de suspender la función.
+5. Las migraciones se corren localmente con `npm run db:migrate`, no en el build.
