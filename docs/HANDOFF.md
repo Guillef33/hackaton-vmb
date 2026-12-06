@@ -378,7 +378,8 @@ Si la salida supera el stock, responde `409` y no toca nada.
 
 ### Cómo extender la planta
 
-- **Nuevo ítem:** insertar en `items` con `location_id` existente.
+- **Nuevo ítem:** formulario “+ Producto” en la página de inventario (SKU,
+  categoría, unidad, stock, mínimo y ubicación) o SQL directo.
 - **Nueva ubicación:** insertar en `locations` con un `code` único y un `sector`.
 - **Nuevo objeto 3D:** agregarlo en `industrial-scene.tsx`, asignarle
   `userData.locationCode` y registrar su punto de foco. El panel y los
@@ -516,6 +517,7 @@ Local (build de producción + `next start`):
 - `PATCH /api/sites/[id]` con sesión → 200 y el nombre se refleja en el mapa.
 - `POST /api/sites` con sesión → 201.
 - `PATCH /api/companies/[id]` con sesión → 200 (operador de distribución).
+- `POST /api/items` con sesión → 201; el producto aparece en la tabla de la empresa.
 - `GET /login` → 200.
 - `GET /mapa` → 200 con las 3 patentes (VMB-101/102/103) y sus coordenadas.
 - Toggle de tema presente y script anti-flash en el HTML.
@@ -559,7 +561,7 @@ Producción (https://hackaton-vmb.vercel.app):
 7. Mejorar el mapa (proveedor de tiles, clustering, geocercas, sitios y pedidos).
 8. Inventario 3D: conectar `load`/`unload` con `orders`/`deliveries`, vista `stock_balances` y escaneo QR.
 9. Multiempresa: membresías/roles por empresa (hoy cualquier usuario logueado edita todo).
-10. CRUD de ítems y categorías desde la UI (hoy se cargan por SQL/seeds).
+10. Completar CRUD de ítems/categorías (hoy se pueden crear; faltan editar/borrar).
 11. Upload real de planos CAD a Object Storage (hoy `plan_image_url` acepta una URL).
 12. Borrar sitios/camiones desde el mapa con validación de dependencias.
 13. Cambio/recuperación de contraseña y verificación de email.

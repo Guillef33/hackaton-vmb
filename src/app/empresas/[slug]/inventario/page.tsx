@@ -5,6 +5,7 @@ import { getInventoryData } from "@/lib/inventory";
 import CompanyHeader from "@/components/companies/company-header";
 import InventoryWorkspace from "@/components/inventory/inventory-workspace";
 import InventoryTable from "@/components/inventory/inventory-table";
+import ItemCreateForm from "@/components/inventory/item-create-form";
 
 const dateFormat = new Intl.DateTimeFormat("es-AR", {
   dateStyle: "short",
@@ -74,6 +75,10 @@ async function CompanyInventoryContent({
           locations={locations}
           planImageUrl={company.plan_image_url}
         />
+
+        <div className="flex justify-end">
+          <ItemCreateForm companyId={company.id} locations={locations} />
+        </div>
 
         <InventoryTable items={items} />
 

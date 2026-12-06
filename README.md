@@ -51,6 +51,7 @@ Si ya tenés `.neon`, alcanza con `neon env pull`.
 | `GET /api/health` | Público | Healthcheck de Postgres. |
 | `GET /api/inventory?companyId=...` | Público | Inventario de una empresa. |
 | `GET/POST /api/inventory/movements` | GET público / POST con sesión | Historial y movimientos de stock. |
+| `POST /api/items` | Requiere sesión | Crear producto (SKU, categoría, stock, ubicación). |
 | `POST/PATCH /api/sites`, `/api/vehicles` | Requiere sesión | Editar sitios y camiones del mapa. |
 | `POST/PATCH /api/companies` | Requiere sesión | Crear o configurar empresas. |
 | `/api/auth/*` | Público | Proxy de Neon Auth. |
