@@ -22,7 +22,7 @@ npm run dev
 `neon env pull` requiere el proyecto ya vinculado (`.neon`). Si clonás el repo sin `.neon`:
 
 ```bash
-neon link --org-id <org-id> --project-id <project-id> --branch production
+neon link --org-id <org-id> --project-id <project-id> --branch main
 ```
 
 ## Variables de entorno
