@@ -36,9 +36,9 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-16 dark:bg-black">
+    <main className="flex flex-1 items-center justify-center bg-[var(--background)] px-6 py-16">
       <div className="w-full max-w-sm">
-        <div className="rounded-2xl border border-black/[.08] bg-white p-6 shadow-sm dark:border-white/[.145] dark:bg-zinc-950">
+        <div className="rounded-xl border border-black/[.08] bg-white p-6 shadow-sm dark:border-white/[.145] dark:bg-zinc-950">
           <h1 className="text-2xl font-semibold tracking-tight">
             {mode === "sign-in" ? "Ingresar" : "Crear cuenta"}
           </h1>

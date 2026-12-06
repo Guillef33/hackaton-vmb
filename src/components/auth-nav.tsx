@@ -10,18 +10,12 @@ export default function AuthNav() {
   const user = session?.user;
 
   return (
-    <nav className="flex items-center gap-4 text-sm">
+    <nav className="flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.12em]">
       <Link
-        href="/mapa"
+        href="/"
         className="font-medium transition-opacity hover:opacity-70"
       >
-        Mapa
-      </Link>
-      <Link
-        href="/inventario"
-        className="font-medium transition-opacity hover:opacity-70"
-      >
-        Planta 3D
+        Empresas
       </Link>
       <Link
         href="/publicar"

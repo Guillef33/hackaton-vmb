@@ -123,10 +123,12 @@ export default function FloorPlan({
   sectors,
   selectedCode,
   onSelect,
+  backgroundUrl,
 }: {
   sectors: PlanSector[];
   selectedCode: string | null;
   onSelect: (code: string) => void;
+  backgroundUrl?: string | null;
 }) {
   const statusByCode = new Map(
     sectors.map((sector) => [sector.code, sector.status]),
@@ -165,6 +167,18 @@ export default function FloorPlan({
 
         <rect width="1000" height="780" fill="#080d14" />
         <rect width="1000" height="780" fill="url(#grid)" />
+
+        {backgroundUrl && (
+          <image
+            href={backgroundUrl}
+            x="40"
+            y="80"
+            width="920"
+            height="660"
+            preserveAspectRatio="xMidYMid meet"
+            opacity="0.35"
+          />
+        )}
 
         <text x="40" y="45" fill="#94a3b8" fontSize="13" letterSpacing="3">
           PLANO DE PLANTA · CENTRO DE ALMACENAMIENTO

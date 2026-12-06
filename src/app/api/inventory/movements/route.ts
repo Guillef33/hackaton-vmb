@@ -5,8 +5,17 @@ import {
   listRecentMovements,
 } from "@/lib/inventory";
 
-export async function GET() {
-  const movements = await listRecentMovements(30);
+export async function GET(request: Request) {
+  const companyId = new URL(request.url).searchParams.get("companyId");
+
+  if (!companyId) {
+    return Response.json(
+      { error: "`companyId` query param is required" },
+      { status: 400 },
+    );
+  }
+
+  const movements = await listRecentMovements(companyId, 30);
   return Response.json({ movements });
 }
 

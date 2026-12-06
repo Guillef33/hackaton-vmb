@@ -29,9 +29,11 @@ function worstStatus(items: InventoryItem[]): InventoryStatus {
 export default function InventoryWorkspace({
   items,
   locations,
+  planImageUrl,
 }: {
   items: InventoryItem[];
   locations: InventoryLocation[];
+  planImageUrl?: string | null;
 }) {
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [view, setView] = useState<"3d" | "plan">("3d");
@@ -164,6 +166,7 @@ export default function InventoryWorkspace({
             sectors={sectors}
             selectedCode={selectedSectorCode}
             onSelect={(code) => select(code)}
+            backgroundUrl={planImageUrl}
           />
         )}
 

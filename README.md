@@ -2,7 +2,7 @@
 
 Repositorio del equipo 3D para crear una solución de logística para el Hackatón de Vaca Muerta Build.
 
-Base del proyecto: **Next.js 16 (App Router)** + **Neon Postgres** + **Neon Auth**, mapa con **OpenStreetMap/Leaflet**, pensada para desplegar en Vercel.
+Base del proyecto **multiempresa**: **Next.js 16 (App Router)** + **Neon Postgres** + **Neon Auth**, mapa con **OpenStreetMap/Leaflet** y plantas 3D con **Three.js**, pensada para desplegar en Vercel.
 
 El detalle del modelo de datos, los desafíos y las convenciones para agentes está en [`docs/HANDOFF.md`](docs/HANDOFF.md). La propuesta de monitoreo de stock por etapas está en [`docs/STOCK-MONITORING.md`](docs/STOCK-MONITORING.md).
 
@@ -41,14 +41,18 @@ Si ya tenés `.neon`, alcanza con `neon env pull`.
 
 | Ruta | Acceso | Qué hace |
 | --- | --- | --- |
-| `/` | Público | Tablero con envíos demo. |
-| `/mapa` | Público | Mapa de la flota (OpenStreetMap + Leaflet). |
-| `/inventario` | Público | Planta 3D interactiva + plano 2D + inventario de almacén. |
+| `/` | Público | Directorio de empresas con métricas y estado de stock. |
+| `/empresas/[slug]` | Público | Resumen, distribución y plano de una empresa. |
+| `/empresas/[slug]/inventario` | Público | Planta 3D + plano 2D + inventario de esa empresa. |
+| `/empresas/[slug]/mapa` | Público | Sitios, destinos y camiones; editable con sesión. |
 | `/login` | Público | Ingresar o crear cuenta (email + contraseña). |
 | `/publicar` | Requiere sesión | Publicar pedidos con ventana de recepción. |
 | `POST /api/orders` | Requiere sesión | Crea un pedido. |
 | `GET /api/health` | Público | Healthcheck de Postgres. |
-| `GET/POST /api/shipments` | Público | CRUD mínimo de envíos demo. |
+| `GET /api/inventory?companyId=...` | Público | Inventario de una empresa. |
+| `GET/POST /api/inventory/movements` | GET público / POST con sesión | Historial y movimientos de stock. |
+| `POST/PATCH /api/sites`, `/api/vehicles` | Requiere sesión | Editar sitios y camiones del mapa. |
+| `POST/PATCH /api/companies` | Requiere sesión | Crear o configurar empresas. |
 | `/api/auth/*` | Público | Proxy de Neon Auth. |
 
 ## Estructura
@@ -57,18 +61,19 @@ Si ya tenés `.neon`, alcanza con `neon env pull`.
 db/schema.sql                    Tablas + datos de ejemplo
 scripts/db-migrate.mjs           Aplica el schema con la conexión directa
 src/lib/db.ts                    Pool de pg + attachDatabasePool (Vercel)
+src/lib/companies.ts             Empresas, métricas y creación con planta base
 src/lib/orders.ts                Acceso a pedidos y sitios
-src/lib/fleet.ts                 Posiciones de la flota para el mapa
-src/lib/inventory.ts             Inventario, ubicaciones y movimientos
+src/lib/inventory.ts             Inventario, ubicaciones y movimientos (por empresa)
+src/lib/map.ts                   Sitios y camiones para el mapa
 src/lib/auth/server.ts           createNeonAuth (servidor)
 src/lib/auth/client.ts           createAuthClient (browser)
-src/app/mapa/page.tsx            Mapa de camiones
-src/app/inventario/page.tsx      Planta 3D + dashboard de stock
-src/components/inventory/        Escena Three.js, panel y tabla
+src/app/empresas/[slug]/         Resumen, planta 3D y mapa por empresa
+src/components/companies/        Cards, tabs y configuración
+src/components/inventory/        Escena Three.js, plano 2D, panel y tabla
+src/components/map/              Mapa editable y formulario de sitios/camiones
 src/app/login/page.tsx           Login / registro
 src/app/publicar/page.tsx        Formulario protegido de pedidos
-src/app/api/auth/[...path]/      Proxy de Neon Auth
-src/app/api/orders/route.ts      POST de pedidos
+src/app/api/                      Auth, inventario, empresas, sitios y vehículos
 src/components/theme-toggle.tsx  Modo claro/oscuro
 src/proxy.ts                     Middleware de sesión
 ```

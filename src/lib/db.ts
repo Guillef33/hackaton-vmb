@@ -1,7 +1,7 @@
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
 import { attachDatabasePool } from "@vercel/functions";
 
-type QueryParam = string | number | boolean | Date | null;
+export type QueryParam = string | number | boolean | Date | null;
 
 const globalForDb = globalThis as unknown as { dbPool?: Pool };
 

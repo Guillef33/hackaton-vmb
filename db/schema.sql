@@ -23,6 +23,38 @@ values
 on conflict (tracking_code) do nothing;
 
 -- ---------------------------------------------------------------------------
+-- Empresas (multi-tenant)
+-- ---------------------------------------------------------------------------
+
+create table if not exists companies (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  name text not null,
+  industry text not null default 'Oil & Gas',
+  description text,
+  distribution_mode text not null default 'own'
+    check (distribution_mode in ('own', 'external', 'hybrid')),
+  distribution_provider text,
+  accent_color text not null default '#f97316',
+  -- Plano CAD/PNG/SVG de referencia (URL). Opcional.
+  plan_image_url text,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+
+insert into companies (slug, name, industry, description, distribution_mode, distribution_provider, accent_color)
+values
+  ('vmb', 'Vaca Muerta Build', 'Oil & Gas', 'Operación integral de almacén, flota y entregas en Vaca Muerta.', 'own', 'Flota propia', '#f97316'),
+  ('andes', 'Andes Energy Services', 'Oil & Gas', 'Servicios de perforación y terminación con distribución tercerizada.', 'external', 'Andreani', '#38bdf8'),
+  ('patagonia', 'Patagonia Drilling', 'Oil & Gas', 'Perforación y workover con flota mixta en la cuenca neuquina.', 'hybrid', 'Andreani + flota propia', '#a3e635')
+on conflict (slug) do nothing;
+
+-- Empresa por defecto para filas históricas y seeds.
+create or replace function default_company_id() returns uuid
+language sql stable
+as $$ select id from companies where slug = 'vmb' $$;
+
+-- ---------------------------------------------------------------------------
 -- Desafío: reprogramación de entregas ante demoras + cambios de turno
 -- ---------------------------------------------------------------------------
 
@@ -138,6 +170,49 @@ create table if not exists transfers (
 create index if not exists transfers_worker_idx on transfers (worker_id);
 
 -- ---------------------------------------------------------------------------
+-- Multi-tenant: todas las tablas operativas pertenecen a una empresa.
+-- ---------------------------------------------------------------------------
+
+alter table sites add column if not exists company_id uuid references companies (id) default default_company_id();
+alter table vehicles add column if not exists company_id uuid references companies (id) default default_company_id();
+alter table orders add column if not exists company_id uuid references companies (id) default default_company_id();
+alter table deliveries add column if not exists company_id uuid references companies (id) default default_company_id();
+alter table workers add column if not exists company_id uuid references companies (id) default default_company_id();
+alter table shifts add column if not exists company_id uuid references companies (id) default default_company_id();
+alter table transfers add column if not exists company_id uuid references companies (id) default default_company_id();
+
+update sites set company_id = default_company_id() where company_id is null;
+update vehicles set company_id = default_company_id() where company_id is null;
+update orders set company_id = default_company_id() where company_id is null;
+update deliveries set company_id = default_company_id() where company_id is null;
+update workers set company_id = default_company_id() where company_id is null;
+update shifts set company_id = default_company_id() where company_id is null;
+update transfers set company_id = default_company_id() where company_id is null;
+
+alter table sites alter column company_id set default default_company_id();
+alter table vehicles alter column company_id set default default_company_id();
+alter table orders alter column company_id set default default_company_id();
+alter table deliveries alter column company_id set default default_company_id();
+alter table workers alter column company_id set default default_company_id();
+alter table shifts alter column company_id set default default_company_id();
+alter table transfers alter column company_id set default default_company_id();
+
+alter table sites alter column company_id set not null;
+alter table vehicles alter column company_id set not null;
+alter table orders alter column company_id set not null;
+alter table deliveries alter column company_id set not null;
+alter table workers alter column company_id set not null;
+alter table shifts alter column company_id set not null;
+alter table transfers alter column company_id set not null;
+
+-- Nombres y patentes únicos por empresa, no globales.
+alter table sites drop constraint if exists sites_name_key;
+create unique index if not exists sites_company_name_idx on sites (company_id, name);
+
+alter table vehicles drop constraint if exists vehicles_plate_key;
+create unique index if not exists vehicles_company_plate_idx on vehicles (company_id, plate);
+
+-- ---------------------------------------------------------------------------
 -- Datos de ejemplo
 -- ---------------------------------------------------------------------------
 
@@ -148,7 +223,7 @@ values
   ('Rincón de los Sauces', 'yacimiento', -37.389700, -68.920600),
   ('Zapala', 'planta', -38.899200, -70.054400),
   ('Cutral Có', 'deposito', -38.934200, -69.230600)
-on conflict (name) do nothing;
+on conflict (company_id, name) do nothing;
 
 -- Completar coordenadas en bases que ya existían.
 update sites set lat = -38.951600, lng = -68.059100 where name = 'Neuquén' and (lat is null or lng is null);
@@ -162,7 +237,7 @@ values
   ('VMB-101', 30, (select id from sites where name = 'Neuquén'), 'available', -38.945900, -68.052400, now()),
   ('VMB-102', 25, (select id from sites where name = 'Añelo'), 'on_route', -38.349800, -68.781200, now()),
   ('VMB-103', 18, (select id from sites where name = 'Rincón de los Sauces'), 'available', -37.386100, -68.915400, now())
-on conflict (plate) do nothing;
+on conflict (company_id, plate) do nothing;
 
 update vehicles set last_lat = -38.945900, last_lng = -68.052400, last_seen_at = now() where plate = 'VMB-101' and last_lat is null;
 update vehicles set last_lat = -38.349800, last_lng = -68.781200, last_seen_at = now() where plate = 'VMB-102' and last_lat is null;
@@ -296,18 +371,28 @@ where w.name = 'Diego Sosa'
 
 create table if not exists locations (
   id uuid primary key default gen_random_uuid(),
-  code text not null unique,
+  company_id uuid not null default default_company_id() references companies (id),
+  code text not null,
   name text not null,
   kind text not null check (kind in ('depot', 'rack', 'shelf', 'machine', 'area', 'truck')),
   -- Clave del sector en la escena 3D: repuestos, insumos, herramientas,
   -- maquinaria, recepcion, despacho, equipos.
   sector text not null,
   site_id uuid references sites (id),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (company_id, code)
 );
+
+alter table locations add column if not exists company_id uuid references companies (id) default default_company_id();
+update locations set company_id = default_company_id() where company_id is null;
+alter table locations alter column company_id set default default_company_id();
+alter table locations alter column company_id set not null;
+alter table locations drop constraint if exists locations_code_key;
+create unique index if not exists locations_company_code_idx on locations (company_id, code);
 
 create table if not exists items (
   id uuid primary key default gen_random_uuid(),
+  company_id uuid not null default default_company_id() references companies (id),
   sku text not null unique,
   name text not null,
   category text not null,
@@ -319,11 +404,18 @@ create table if not exists items (
   created_at timestamptz not null default now()
 );
 
+alter table items add column if not exists company_id uuid references companies (id) default default_company_id();
+update items set company_id = default_company_id() where company_id is null;
+alter table items alter column company_id set default default_company_id();
+alter table items alter column company_id set not null;
+
+create index if not exists items_company_idx on items (company_id);
 create index if not exists items_location_idx on items (location_id);
 create index if not exists items_category_idx on items (category);
 
 create table if not exists stock_movements (
   id bigserial primary key,
+  company_id uuid not null default default_company_id() references companies (id),
   item_id uuid not null references items (id),
   qty numeric(12, 3) not null check (qty > 0),
   movement_type text not null check (movement_type in ('in', 'out')),
@@ -333,6 +425,14 @@ create table if not exists stock_movements (
   created_by text,
   created_at timestamptz not null default now()
 );
+
+alter table stock_movements add column if not exists company_id uuid references companies (id) default default_company_id();
+update stock_movements set company_id = default_company_id() where company_id is null;
+alter table stock_movements alter column company_id set default default_company_id();
+alter table stock_movements alter column company_id set not null;
+
+create index if not exists stock_movements_company_idx
+  on stock_movements (company_id, created_at desc);
 
 create index if not exists stock_movements_item_idx
   on stock_movements (item_id, created_at desc);
@@ -352,34 +452,34 @@ values
   ('REC-01', 'Recepción de materiales', 'area', 'recepcion', (select id from sites where name = 'Neuquén')),
   ('DES-01', 'Área de despacho', 'area', 'despacho', (select id from sites where name = 'Neuquén')),
   ('EQU-01', 'Almacenamiento de equipos', 'area', 'equipos', (select id from sites where name = 'Neuquén'))
-on conflict (code) do nothing;
+on conflict (company_id, code) do nothing;
 
 insert into items (sku, name, category, description, unit, stock, min_stock, location_id)
 values
-  ('VAL-002', 'Válvula de bola 2"', 'Válvulas', 'Acero inoxidable, 1000 psi', 'unidad', 12, 5, (select id from locations where code = 'REP-R1')),
-  ('ROD-6205', 'Rodamiento 6205', 'Rodamientos', 'Rodamiento rígido de bolas', 'unidad', 40, 15, (select id from locations where code = 'REP-R1')),
-  ('SEL-001', 'Sello mecánico 1"', 'Sellos', 'Sello para bomba centrífuga', 'unidad', 8, 10, (select id from locations where code = 'REP-R1')),
-  ('FIL-010', 'Filtro industrial 10 micras', 'Filtros', 'Cartucho de filtración', 'unidad', 25, 8, (select id from locations where code = 'REP-R1')),
-  ('BRI-150', 'Brida 6" 150#', 'Bridas', 'Acero al carbono', 'unidad', 18, 6, (select id from locations where code = 'REP-R2')),
-  ('TOR-M12', 'Tornillería M12 x 60', 'Tornillería', 'Grado 8.8, bulón + tuerca', 'unidad', 500, 200, (select id from locations where code = 'REP-R2')),
-  ('MAN-200', 'Manguera alta presión 2 m', 'Mangueras', 'R2 1/2", 400 bar', 'unidad', 6, 8, (select id from locations where code = 'REP-R2')),
-  ('ACE-15W40', 'Aceite lubricante 15W40', 'Lubricantes', 'Balde 20 L', 'litro', 0, 20, (select id from locations where code = 'REP-R2')),
-  ('MOT-5HP', 'Motor eléctrico 5 HP', 'Motores', 'Trifásico 380 V', 'unidad', 3, 2, (select id from locations where code = 'REP-R2')),
-  ('EPP-CAS', 'Casco de seguridad', 'EPP', 'Clase A, con barbijo', 'unidad', 30, 10, (select id from locations where code = 'REP-R2')),
-  ('ACE-HYD', 'Aceite hidráulico ISO 68', 'Lubricantes', 'Tambor 200 L', 'litro', 120, 40, (select id from locations where code = 'INS-R1')),
-  ('GRA-001', 'Grasa industrial EP2', 'Lubricantes', 'Balde 5 kg', 'kg', 18, 10, (select id from locations where code = 'INS-R1')),
-  ('EPP-GUA', 'Guantes anticorte', 'EPP', 'Nivel 5, par', 'par', 60, 25, (select id from locations where code = 'INS-R1')),
-  ('EPP-ANT', 'Antiparras de seguridad', 'EPP', 'Policarbonato antiempañante', 'unidad', 15, 10, (select id from locations where code = 'INS-R1')),
-  ('SOL-001', 'Solvente limpiador', 'Químicos', 'Bidón 20 L', 'litro', 4, 10, (select id from locations where code = 'INS-R1')),
-  ('PIN-001', 'Pintura epoxi industrial', 'Pinturas', 'Balde 20 L, gris', 'litro', 22, 8, (select id from locations where code = 'INS-R1')),
-  ('HER-LLV', 'Juego de llaves combinadas', 'Herramientas', '1/4" a 1", 14 piezas', 'juego', 5, 2, (select id from locations where code = 'HER-01')),
-  ('HER-TOR', 'Torquímetro 1/2"', 'Herramientas', '20–200 Nm', 'unidad', 2, 2, (select id from locations where code = 'HER-01')),
-  ('HER-MOL', 'Amoladora angular', 'Herramientas', '115 mm, 900 W', 'unidad', 0, 1, (select id from locations where code = 'HER-01')),
-  ('HER-TAL', 'Taladro percutor', 'Herramientas', '13 mm, 750 W', 'unidad', 3, 1, (select id from locations where code = 'HER-01')),
-  ('MAQ-BOM', 'Bomba centrífuga 10 HP', 'Bombas', 'Impulsor 6", 300 m³/h', 'unidad', 1, 1, (select id from locations where code = 'MAQ-01')),
-  ('MAQ-COM', 'Compresor de aire 50 HP', 'Compresores', 'Tornillo rotativo', 'unidad', 0, 1, (select id from locations where code = 'MAQ-01')),
-  ('EQU-TAN', 'Tanque de almacenamiento 5000 L', 'Tanques', 'Acero al carbono, vertical', 'unidad', 2, 1, (select id from locations where code = 'EQU-01')),
-  ('EQU-VAL', 'Válvula de compuerta 4"', 'Válvulas', 'Acero al carbono, 300#', 'unidad', 7, 3, (select id from locations where code = 'EQU-01'))
+  ('VAL-002', 'Válvula de bola 2"', 'Válvulas', 'Acero inoxidable, 1000 psi', 'unidad', 12, 5, (select id from locations where company_id = default_company_id() and code = 'REP-R1')),
+  ('ROD-6205', 'Rodamiento 6205', 'Rodamientos', 'Rodamiento rígido de bolas', 'unidad', 40, 15, (select id from locations where company_id = default_company_id() and code = 'REP-R1')),
+  ('SEL-001', 'Sello mecánico 1"', 'Sellos', 'Sello para bomba centrífuga', 'unidad', 8, 10, (select id from locations where company_id = default_company_id() and code = 'REP-R1')),
+  ('FIL-010', 'Filtro industrial 10 micras', 'Filtros', 'Cartucho de filtración', 'unidad', 25, 8, (select id from locations where company_id = default_company_id() and code = 'REP-R1')),
+  ('BRI-150', 'Brida 6" 150#', 'Bridas', 'Acero al carbono', 'unidad', 18, 6, (select id from locations where company_id = default_company_id() and code = 'REP-R2')),
+  ('TOR-M12', 'Tornillería M12 x 60', 'Tornillería', 'Grado 8.8, bulón + tuerca', 'unidad', 500, 200, (select id from locations where company_id = default_company_id() and code = 'REP-R2')),
+  ('MAN-200', 'Manguera alta presión 2 m', 'Mangueras', 'R2 1/2", 400 bar', 'unidad', 6, 8, (select id from locations where company_id = default_company_id() and code = 'REP-R2')),
+  ('ACE-15W40', 'Aceite lubricante 15W40', 'Lubricantes', 'Balde 20 L', 'litro', 0, 20, (select id from locations where company_id = default_company_id() and code = 'REP-R2')),
+  ('MOT-5HP', 'Motor eléctrico 5 HP', 'Motores', 'Trifásico 380 V', 'unidad', 3, 2, (select id from locations where company_id = default_company_id() and code = 'REP-R2')),
+  ('EPP-CAS', 'Casco de seguridad', 'EPP', 'Clase A, con barbijo', 'unidad', 30, 10, (select id from locations where company_id = default_company_id() and code = 'REP-R2')),
+  ('ACE-HYD', 'Aceite hidráulico ISO 68', 'Lubricantes', 'Tambor 200 L', 'litro', 120, 40, (select id from locations where company_id = default_company_id() and code = 'INS-R1')),
+  ('GRA-001', 'Grasa industrial EP2', 'Lubricantes', 'Balde 5 kg', 'kg', 18, 10, (select id from locations where company_id = default_company_id() and code = 'INS-R1')),
+  ('EPP-GUA', 'Guantes anticorte', 'EPP', 'Nivel 5, par', 'par', 60, 25, (select id from locations where company_id = default_company_id() and code = 'INS-R1')),
+  ('EPP-ANT', 'Antiparras de seguridad', 'EPP', 'Policarbonato antiempañante', 'unidad', 15, 10, (select id from locations where company_id = default_company_id() and code = 'INS-R1')),
+  ('SOL-001', 'Solvente limpiador', 'Químicos', 'Bidón 20 L', 'litro', 4, 10, (select id from locations where company_id = default_company_id() and code = 'INS-R1')),
+  ('PIN-001', 'Pintura epoxi industrial', 'Pinturas', 'Balde 20 L, gris', 'litro', 22, 8, (select id from locations where company_id = default_company_id() and code = 'INS-R1')),
+  ('HER-LLV', 'Juego de llaves combinadas', 'Herramientas', '1/4" a 1", 14 piezas', 'juego', 5, 2, (select id from locations where company_id = default_company_id() and code = 'HER-01')),
+  ('HER-TOR', 'Torquímetro 1/2"', 'Herramientas', '20–200 Nm', 'unidad', 2, 2, (select id from locations where company_id = default_company_id() and code = 'HER-01')),
+  ('HER-MOL', 'Amoladora angular', 'Herramientas', '115 mm, 900 W', 'unidad', 0, 1, (select id from locations where company_id = default_company_id() and code = 'HER-01')),
+  ('HER-TAL', 'Taladro percutor', 'Herramientas', '13 mm, 750 W', 'unidad', 3, 1, (select id from locations where company_id = default_company_id() and code = 'HER-01')),
+  ('MAQ-BOM', 'Bomba centrífuga 10 HP', 'Bombas', 'Impulsor 6", 300 m³/h', 'unidad', 1, 1, (select id from locations where company_id = default_company_id() and code = 'MAQ-01')),
+  ('MAQ-COM', 'Compresor de aire 50 HP', 'Compresores', 'Tornillo rotativo', 'unidad', 0, 1, (select id from locations where company_id = default_company_id() and code = 'MAQ-01')),
+  ('EQU-TAN', 'Tanque de almacenamiento 5000 L', 'Tanques', 'Acero al carbono, vertical', 'unidad', 2, 1, (select id from locations where company_id = default_company_id() and code = 'EQU-01')),
+  ('EQU-VAL', 'Válvula de compuerta 4"', 'Válvulas', 'Acero al carbono, 300#', 'unidad', 7, 3, (select id from locations where company_id = default_company_id() and code = 'EQU-01'))
 on conflict (sku) do nothing;
 
 insert into stock_movements (item_id, qty, movement_type, reason, created_by, created_at)
@@ -401,3 +501,86 @@ insert into stock_movements (item_id, qty, movement_type, reason, created_by, cr
 select i.id, 10, 'in', 'Reposición de stock', 'demo@vmb.local', now() - interval '2 hours'
 from items i where i.sku = 'EPP-GUA'
   and not exists (select 1 from stock_movements where item_id = i.id);
+
+-- ---------------------------------------------------------------------------
+-- Empresas de ejemplo adicionales
+-- ---------------------------------------------------------------------------
+
+insert into sites (company_id, name, kind, lat, lng)
+values
+  ((select id from companies where slug = 'andes'), 'Base Añelo Andes', 'base', -38.354100, -68.787600),
+  ((select id from companies where slug = 'andes'), 'Yacimiento Loma Campana', 'yacimiento', -38.450000, -68.650000),
+  ((select id from companies where slug = 'andes'), 'Planta Neuquén Andes', 'planta', -38.951600, -68.059100),
+  ((select id from companies where slug = 'patagonia'), 'Base Rincón Patagonia', 'base', -37.389700, -68.920600),
+  ((select id from companies where slug = 'patagonia'), 'Yacimiento Aguada del Chañar', 'yacimiento', -37.600000, -69.100000),
+  ((select id from companies where slug = 'patagonia'), 'Depósito Cutral Có Patagonia', 'deposito', -38.934200, -69.230600)
+on conflict (company_id, name) do nothing;
+
+insert into vehicles (company_id, plate, capacity_tons, current_site_id, status, last_lat, last_lng, last_seen_at)
+values
+  ((select id from companies where slug = 'andes'), 'AND-201', 28, (select id from sites where company_id = (select id from companies where slug = 'andes') and name = 'Base Añelo Andes'), 'available', -38.350200, -68.780100, now()),
+  ((select id from companies where slug = 'andes'), 'AND-202', 22, (select id from sites where company_id = (select id from companies where slug = 'andes') and name = 'Yacimiento Loma Campana'), 'on_route', -38.445000, -68.655000, now()),
+  ((select id from companies where slug = 'patagonia'), 'PAT-301', 32, (select id from sites where company_id = (select id from companies where slug = 'patagonia') and name = 'Base Rincón Patagonia'), 'available', -37.392000, -68.916000, now()),
+  ((select id from companies where slug = 'patagonia'), 'PAT-302', 20, (select id from sites where company_id = (select id from companies where slug = 'patagonia') and name = 'Yacimiento Aguada del Chañar'), 'maintenance', -37.604000, -69.104000, now())
+on conflict (company_id, plate) do nothing;
+
+insert into locations (company_id, code, name, kind, sector, site_id)
+select c.id, v.code, v.name, v.kind, v.sector,
+       (select id from sites where company_id = c.id order by name limit 1)
+from companies c
+cross join (values
+  ('REP-01', 'Depósito de repuestos', 'depot', 'repuestos'),
+  ('REP-R1', 'Estantería A · Repuestos', 'rack', 'repuestos'),
+  ('REP-R2', 'Estantería B · Repuestos', 'rack', 'repuestos'),
+  ('INS-01', 'Depósito de insumos', 'depot', 'insumos'),
+  ('INS-R1', 'Estantería de insumos', 'shelf', 'insumos'),
+  ('HER-01', 'Área de herramientas', 'area', 'herramientas'),
+  ('MAQ-01', 'Sector de maquinaria', 'machine', 'maquinaria'),
+  ('REC-01', 'Recepción de materiales', 'area', 'recepcion'),
+  ('DES-01', 'Área de despacho', 'area', 'despacho'),
+  ('EQU-01', 'Almacenamiento de equipos', 'area', 'equipos')
+) as v(code, name, kind, sector)
+where c.slug in ('andes', 'patagonia')
+on conflict (company_id, code) do nothing;
+
+insert into items (company_id, sku, name, category, description, unit, stock, min_stock, location_id)
+select c.id, v.sku, v.name, v.category, v.description, v.unit, v.stock, v.min_stock, l.id
+from companies c
+cross join (values
+  ('AND-VAL-002', 'Válvula de bola 2"', 'Válvulas', 'Acero inoxidable', 'unidad', 10, 4, 'REP-R1'),
+  ('AND-ROD-6205', 'Rodamiento 6205', 'Rodamientos', 'Rodamiento rígido de bolas', 'unidad', 30, 12, 'REP-R1'),
+  ('AND-FIL-010', 'Filtro industrial 10 micras', 'Filtros', 'Cartucho de filtración', 'unidad', 12, 8, 'REP-R1'),
+  ('AND-MAN-200', 'Manguera alta presión 2 m', 'Mangueras', 'R2 1/2", 400 bar', 'unidad', 4, 6, 'REP-R2'),
+  ('AND-ACE-HYD', 'Aceite hidráulico ISO 68', 'Lubricantes', 'Tambor 200 L', 'litro', 80, 30, 'INS-R1'),
+  ('AND-EPP-GUA', 'Guantes anticorte', 'EPP', 'Nivel 5, par', 'par', 10, 20, 'REP-R2'),
+  ('AND-HER-TOR', 'Torquímetro 1/2"', 'Herramientas', '20–200 Nm', 'unidad', 2, 1, 'HER-01'),
+  ('AND-MAQ-BOM', 'Bomba centrífuga 10 HP', 'Bombas', 'Impulsor 6"', 'unidad', 1, 1, 'MAQ-01'),
+  ('AND-MAQ-COM', 'Compresor de aire 50 HP', 'Compresores', 'Tornillo rotativo', 'unidad', 0, 1, 'MAQ-01'),
+  ('AND-EQU-TAN', 'Tanque de almacenamiento 5000 L', 'Tanques', 'Acero al carbono', 'unidad', 1, 1, 'EQU-01')
+) as v(sku, name, category, description, unit, stock, min_stock, location_code)
+join locations l on l.company_id = c.id and l.code = v.location_code
+where c.slug = 'andes'
+on conflict (sku) do nothing;
+
+insert into items (company_id, sku, name, category, description, unit, stock, min_stock, location_id)
+select c.id, v.sku, v.name, v.category, v.description, v.unit, v.stock, v.min_stock, l.id
+from companies c
+cross join (values
+  ('PAT-VAL-004', 'Válvula de compuerta 4"', 'Válvulas', 'Acero al carbono, 300#', 'unidad', 6, 3, 'EQU-01'),
+  ('PAT-ROD-6305', 'Rodamiento 6305', 'Rodamientos', 'Rodamiento rígido de bolas', 'unidad', 18, 10, 'REP-R1'),
+  ('PAT-SEL-002', 'Sello mecánico 2"', 'Sellos', 'Sello para bomba centrífuga', 'unidad', 5, 6, 'REP-R1'),
+  ('PAT-FIL-020', 'Filtro industrial 20 micras', 'Filtros', 'Cartucho de filtración', 'unidad', 9, 4, 'REP-R1'),
+  ('PAT-ACE-15W40', 'Aceite lubricante 15W40', 'Lubricantes', 'Balde 20 L', 'litro', 0, 15, 'REP-R2'),
+  ('PAT-EPP-CAS', 'Casco de seguridad', 'EPP', 'Clase A, con barbijo', 'unidad', 12, 10, 'REP-R2'),
+  ('PAT-MOT-10HP', 'Motor eléctrico 10 HP', 'Motores', 'Trifásico 380 V', 'unidad', 2, 2, 'REP-R2'),
+  ('PAT-EQU-COM', 'Compresor de aire 50 HP', 'Compresores', 'Tornillo rotativo', 'unidad', 0, 1, 'MAQ-01'),
+  ('PAT-HER-MOL', 'Amoladora angular', 'Herramientas', '115 mm, 900 W', 'unidad', 1, 1, 'HER-01')
+) as v(sku, name, category, description, unit, stock, min_stock, location_code)
+join locations l on l.company_id = c.id and l.code = v.location_code
+where c.slug = 'patagonia'
+on conflict (sku) do nothing;
+
+-- Plano de referencia de ejemplo para la empresa VMB.
+update companies
+   set plan_image_url = '/plano-vmb.svg'
+ where slug = 'vmb' and plan_image_url is null;

@@ -7,10 +7,14 @@ export default auth.middleware({
     "/login",
     "/mapa",
     "/inventario",
+    "/empresas",
     "/api/health",
     "/api/shipments",
     "/api/inventory",
     "/api/inventory/movements",
+    "/api/sites",
+    "/api/vehicles",
+    "/api/companies",
     // Las APIs validan la sesión en el handler para devolver 401 JSON
     // en vez de un redirect a /login.
     "/api/orders",
@@ -18,5 +22,5 @@ export default auth.middleware({
 });
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

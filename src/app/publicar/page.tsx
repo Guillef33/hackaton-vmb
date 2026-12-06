@@ -27,7 +27,7 @@ const statusLabel: Record<string, string> = {
 
 function PageSkeleton() {
   return (
-    <div className="h-72 animate-pulse rounded-2xl border border-black/[.08] bg-black/[.03] dark:border-white/[.145] dark:bg-white/[.04]" />
+    <div className="h-72 animate-pulse rounded-xl border border-black/[.08] bg-black/[.03] dark:border-white/[.145] dark:bg-white/[.04]" />
   );
 }
 
@@ -112,7 +112,7 @@ async function PublicarContent() {
 
 export default function PublicarPage() {
   return (
-    <main className="flex flex-1 justify-center bg-zinc-50 px-6 py-16 dark:bg-black">
+    <main className="flex flex-1 justify-center bg-[var(--background)] px-6 py-16">
       <div className="flex w-full max-w-5xl flex-col gap-6">
         <header className="flex flex-col gap-2">
           <span className="text-xs font-medium uppercase tracking-widest text-zinc-500 dark:text-zinc-400">

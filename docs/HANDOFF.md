@@ -18,8 +18,10 @@ qué modelo de datos hay detrás de los dos desafíos y qué conviene hacer desp
 | Base Next.js + Neon Postgres | Funcionando |
 | Login / registro con email y contraseña | Funcionando |
 | Publicación de pedidos (protegida) | Funcionando |
-| Mapa de flota (OSM + Leaflet) | Funcionando |
+| Multiempresa (empresas, plantas, stock y distribución) | Funcionando |
+| Mapa de flota editable (OSM + Leaflet) | Funcionando |
 | Modo claro / oscuro | Funcionando |
+| Estética industrial (Space Grotesk + IBM Plex Mono) | Funcionando |
 | Planta 3D + inventario y movimientos | Funcionando |
 | Origen de datos y tracking | Documentado en la sección 11 |
 | Modelo de datos de los 2 desafíos | Creado con seeds |
@@ -107,17 +109,22 @@ if (!session?.user) return Response.json({ error: "Unauthorized" }, { status: 40
 ## 4. Modelo de datos
 
 ```
-sites ──< vehicles
-  │           │
-  │           └──< deliveries >── orders
-  │                                │
-  └──< shifts >── workers ──< transfers
+companies ──< sites ──< vehicles
+    │            │           │
+    │            └──< deliveries >── orders
+    │                            │
+    ├──< locations ──< items ──< stock_movements
+    └──< workers ──< shifts / transfers
 ```
+
+Todas las tablas operativas tienen `company_id`. Los nombres de sitios, patentes y
+códigos de ubicación son únicos **por empresa**; el SKU es único global.
 
 ### Tablas
 
 | Tabla | Para qué |
 | --- | --- |
+| `companies` | Empresa: slug, nombre, industria, modo de distribución (`own`/`external`/`hybrid`), operador, color y plano de referencia. |
 | `sites` | Nodos logísticos: base, yacimiento, planta, depósito. Incluye `lat`/`lng`. |
 | `vehicles` | Flota: patente, capacidad (t), sitio actual, estado y última posición conocida (`last_lat`, `last_lng`, `last_seen_at`). |
 | `orders` | Pedido: cliente, destino, carga, toneladas, prioridad 1–3, actividad dependiente, ventana de recepción, estado, `created_by`. |
@@ -125,16 +132,38 @@ sites ──< vehicles
 | `workers` | Dotación: nombre, rol, sitio base. |
 | `shifts` | Turnos: worker, sitio, inicio/fin, estado. |
 | `transfers` | Traslados: worker, origen/destino, salida, minutos de viaje, costo, estado. |
+| `locations` | Ubicaciones de la planta (depósito, estantería, máquina, área). |
+| `items` | SKU, stock, mínimo y ubicación. |
+| `stock_movements` | Ledger de entradas/salidas, usuario y referencias a pedidos/entregas. |
 
 `shipments` queda como tabla demo del primer setup; no forma parte del dominio
 de los desafíos.
 
 ### Seeds
 
-- 5 sitios: Neuquén, Añelo, Rincón de los Sauces, Zapala, Cutral Có.
-- 3 vehículos, 3 pedidos, 3 entregas (una demorada), 3 workers, 2 turnos, 2 traslados.
+- 3 empresas: Vaca Muerta Build (`vmb`), Andes Energy Services (`andes`) y
+  Patagonia Drilling (`patagonia`).
+- VMB: 5 sitios, 3 vehículos y 24 ítems.
+- Andes: 3 sitios, 2 vehículos y 10 ítems (distribución externa · Andreani).
+- Patagonia: 3 sitios, 2 vehículos y 9 ítems (distribución mixta).
+- Cada empresa tiene sus 10 ubicaciones de planta (7 sectores + racks/depósitos).
 
 `db/schema.sql` es idempotente: se puede volver a correr.
+
+### Multiempresa
+
+- `POST /api/companies` crea la empresa, un sitio base y las 10 ubicaciones
+  estándar de la planta en una transacción.
+- `PATCH /api/companies/[id]` edita distribución, operador, descripción y
+  `plan_image_url`.
+- Las páginas viven en `/empresas/[slug]`, `/empresas/[slug]/inventario` y
+  `/empresas/[slug]/mapa`. `/inventario` y `/mapa` redirigen a `vmb`.
+- El mapa permite editar sitios y camiones (`POST`/`PATCH /api/sites` y
+  `/api/vehicles`) con sesión. Arrastrar un marcador guarda lat/lng.
+- El plano de referencia se carga como URL (CAD exportado a PNG/SVG). Para upload
+  real de archivos hace falta Object Storage.
+- **Nota de seguridad:** hoy cualquier usuario autenticado puede editar cualquier
+  empresa; falta un modelo de membresías/roles.
 
 > **Monitoreo de stock en almacén/CD:** propuesta completa por etapas, tecnologías
 > y roadmap en [`docs/STOCK-MONITORING.md`](STOCK-MONITORING.md).
@@ -480,7 +509,13 @@ retención (30–90 días) por costo y privacidad.
 
 Local (build de producción + `next start`):
 
-- `GET /` → 200.
+- `GET /` → 200 con las 3 empresas y métricas agregadas.
+- `GET /empresas/andes` → 200, distribución externa · Andreani.
+- `GET /empresas/andes/inventario` → 200 con 10 ítems de Andes (SKU `AND-*`).
+- `GET /empresas/andes/mapa` → 200; Leaflet 1030×768 con 3 sitios y 2 camiones.
+- `PATCH /api/sites/[id]` con sesión → 200 y el nombre se refleja en el mapa.
+- `POST /api/sites` con sesión → 201.
+- `PATCH /api/companies/[id]` con sesión → 200 (operador de distribución).
 - `GET /login` → 200.
 - `GET /mapa` → 200 con las 3 patentes (VMB-101/102/103) y sus coordenadas.
 - Toggle de tema presente y script anti-flash en el HTML.
@@ -523,5 +558,9 @@ Producción (https://hackaton-vmb.vercel.app):
 6. GPS real: `POST /api/vehicles/[id]/position` + tabla `vehicle_positions`.
 7. Mejorar el mapa (proveedor de tiles, clustering, geocercas, sitios y pedidos).
 8. Inventario 3D: conectar `load`/`unload` con `orders`/`deliveries`, vista `stock_balances` y escaneo QR.
-9. Cambio/recuperación de contraseña y verificación de email.
-10. Tests de los endpoints y de las queries críticas.
+9. Multiempresa: membresías/roles por empresa (hoy cualquier usuario logueado edita todo).
+10. CRUD de ítems y categorías desde la UI (hoy se cargan por SQL/seeds).
+11. Upload real de planos CAD a Object Storage (hoy `plan_image_url` acepta una URL).
+12. Borrar sitios/camiones desde el mapa con validación de dependencias.
+13. Cambio/recuperación de contraseña y verificación de email.
+14. Tests de los endpoints y de las queries críticas.

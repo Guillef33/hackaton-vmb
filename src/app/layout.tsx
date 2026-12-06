@@ -1,30 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Space_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import AuthNav from "@/components/auth-nav";
 import ThemeToggle from "@/components/theme-toggle";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: "--font-ibm-plex-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
-  title: "Logística VMB",
-  description: "Reprogramación de entregas y cobertura de turnos para Vaca Muerta",
+  title: "VMB · Centro de operaciones",
+  description:
+    "Multiempresa de logística Oil & Gas: plantas 3D, stock, flota y distribución.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${spaceGrotesk.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
       <head>
         <script
@@ -35,9 +37,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col">
         <header className="border-b border-black/[.08] dark:border-white/[.1]">
-          <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-3">
-            <Link href="/" className="text-sm font-semibold tracking-tight">
-              Logística VMB
+          <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-3">
+            <Link
+              href="/"
+              className="flex items-baseline gap-2 text-sm font-semibold tracking-tight"
+            >
+              <span>VMB</span>
+              <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
+                Operaciones
+              </span>
             </Link>
             <div className="flex items-center gap-4">
               <ThemeToggle />

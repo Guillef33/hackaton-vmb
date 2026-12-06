@@ -68,7 +68,9 @@ export class InventoryError extends Error {
   }
 }
 
-export async function listInventoryItems(): Promise<InventoryItem[]> {
+export async function listInventoryItems(
+  companyId: string,
+): Promise<InventoryItem[]> {
   await io();
   const { rows } = await sql<InventoryItem>(
     `select i.id, i.sku, i.name, i.category, i.description, i.unit,
@@ -82,12 +84,16 @@ export async function listInventoryItems(): Promise<InventoryItem[]> {
             l.name as location_name, l.sector
        from items i
        left join locations l on l.id = i.location_id
+      where i.company_id = $1
       order by l.sector nulls last, i.name`,
+    [companyId],
   );
   return rows;
 }
 
-export async function listInventoryLocations(): Promise<InventoryLocation[]> {
+export async function listInventoryLocations(
+  companyId: string,
+): Promise<InventoryLocation[]> {
   await io();
   const { rows } = await sql<InventoryLocation>(
     `select l.id, l.code, l.name, l.kind, l.sector,
@@ -101,25 +107,32 @@ export async function listInventoryLocations(): Promise<InventoryLocation[]> {
             end as status
        from locations l
        left join items i on i.location_id = l.id
+      where l.company_id = $1
       group by l.id
       order by l.sector, l.name`,
+    [companyId],
   );
   return rows;
 }
 
-export async function getInventoryDashboard(): Promise<InventoryDashboard> {
+export async function getInventoryDashboard(
+  companyId: string,
+): Promise<InventoryDashboard> {
   await io();
   const { rows } = await sql<InventoryDashboard>(
     `select count(*)::int as products,
             coalesce(sum(stock), 0)::float8 as units,
             count(*) filter (where stock <= 0)::int as out,
             count(*) filter (where stock > 0 and stock < min_stock)::int as low
-       from items`,
+       from items
+      where company_id = $1`,
+    [companyId],
   );
   return rows[0];
 }
 
 export async function listRecentMovements(
+  companyId: string,
   limit = 12,
 ): Promise<InventoryMovement[]> {
   await io();
@@ -130,9 +143,10 @@ export async function listRecentMovements(
        from stock_movements m
        join items i on i.id = m.item_id
        left join locations l on l.id = i.location_id
+      where m.company_id = $1
       order by m.created_at desc
-      limit $1`,
-    [limit],
+      limit $2`,
+    [companyId, limit],
   );
 
   return rows.map((row) => ({
@@ -141,12 +155,12 @@ export async function listRecentMovements(
   }));
 }
 
-export async function getInventoryData() {
+export async function getInventoryData(companyId: string) {
   const [items, locations, dashboard, movements] = await Promise.all([
-    listInventoryItems(),
-    listInventoryLocations(),
-    getInventoryDashboard(),
-    listRecentMovements(),
+    listInventoryItems(companyId),
+    listInventoryLocations(companyId),
+    getInventoryDashboard(companyId),
+    listRecentMovements(companyId),
   ]);
 
   return { items, locations, dashboard, movements };
@@ -160,8 +174,11 @@ export async function applyStockMovement(
   try {
     await client.query("begin");
 
-    const itemResult = await client.query<{ stock: string }>(
-      "select stock from items where id = $1 for update",
+    const itemResult = await client.query<{
+      stock: string;
+      company_id: string;
+    }>(
+      "select stock, company_id from items where id = $1 for update",
       [input.itemId],
     );
 
@@ -194,9 +211,17 @@ export async function applyStockMovement(
     }
 
     await client.query(
-      `insert into stock_movements (item_id, qty, movement_type, reason, created_by)
-       values ($1, $2, $3, $4, $5)`,
-      [input.itemId, input.qty, input.type, input.reason ?? null, input.createdBy],
+      `insert into stock_movements
+         (company_id, item_id, qty, movement_type, reason, created_by)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [
+        itemResult.rows[0].company_id,
+        input.itemId,
+        input.qty,
+        input.type,
+        input.reason ?? null,
+        input.createdBy,
+      ],
     );
 
     await client.query("commit");

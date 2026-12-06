@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 780" width="1000" height="780">
+  <rect width="1000" height="780" fill="#0b1118"/>
+  <defs>
+    <pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#1b2733" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="780" fill="url(#g)"/>
+  <g fill="none" stroke="#93c5fd" stroke-width="2">
+    <rect x="60" y="80" width="420" height="260" rx="4"/>
+    <rect x="520" y="80" width="420" height="260" rx="4"/>
+    <rect x="60" y="380" width="300" height="200" rx="4"/>
+    <rect x="400" y="380" width="260" height="200" rx="4"/>
+    <rect x="700" y="380" width="240" height="200" rx="4"/>
+    <rect x="60" y="620" width="880" height="100" rx="4"/>
+  </g>
+  <g fill="none" stroke="#f97316" stroke-width="3">
+    <path d="M480 210H520"/>
+    <path d="M480 480H700"/>
+    <path d="M360 480H400"/>
+    <path d="M830 580V620"/>
+  </g>
+  <g fill="#93c5fd" font-family="monospace" font-size="16" letter-spacing="2">
+    <text x="80" y="110">ALMACÉN DE REPUESTOS</text>
+    <text x="540" y="110">ALMACÉN DE INSUMOS</text>
+    <text x="80" y="410">TALLER DE HERRAMIENTAS</text>
+    <text x="420" y="410">RECEPCIÓN</text>
+    <text x="720" y="410">DESPACHO</text>
+    <text x="80" y="650">PLAYA DE CAMIONES / ESTACIONAMIENTO</text>
+  </g>
+  <g fill="#f97316" font-family="monospace" font-size="12" letter-spacing="2">
+    <text x="480" y="205">ACCESO</text>
+    <text x="700" y="470">DOCK</text>
+    <text x="835" y="575">GATE</text>
+  </g>
+  <g stroke="#64748b" stroke-width="1" fill="none">
+    <line x1="60" y1="360" x2="940" y2="360"/>
+    <line x1="500" y1="360" x2="500" y2="380"/>
+    <line x1="940" y1="60" x2="940" y2="740"/>
+  </g>
+  <text x="60" y="45" fill="#e2e8f0" font-family="monospace" font-size="18" letter-spacing="4">PLANO DE PLANTA · VMB</text>
+  <text x="60" y="65" fill="#64748b" font-family="monospace" font-size="11">ESCALA REFERENCIAL · N</text>
+</svg>
