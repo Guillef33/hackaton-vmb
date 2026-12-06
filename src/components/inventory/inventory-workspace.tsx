@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import IndustrialScene from "./industrial-scene";
+import FloorPlan from "./floor-plan";
 import InventoryPanel from "./inventory-panel";
 import type {
   InventoryItem,
@@ -33,6 +34,7 @@ export default function InventoryWorkspace({
   locations: InventoryLocation[];
 }) {
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [view, setView] = useState<"3d" | "plan">("3d");
   const [focusRequest, setFocusRequest] = useState<{
     code: string;
     nonce: number;
@@ -52,6 +54,11 @@ export default function InventoryWorkspace({
 
   const selectedLocation =
     locations.find((location) => location.code === selectedCode) ?? null;
+
+  const selectedSectorCode = selectedLocation
+    ? (MAIN_SECTORS.find((sector) => sector.key === selectedLocation.sector)
+        ?.code ?? null)
+    : null;
 
   const panelItems = useMemo(() => {
     if (!selectedLocation) return [];
@@ -115,15 +122,56 @@ export default function InventoryWorkspace({
           })}
         </div>
 
-        <IndustrialScene
-          sectors={sectors}
-          onSelect={select}
-          focusRequest={focusRequest}
-        />
+        <div className="flex items-center justify-between gap-3">
+          <div className="inline-flex rounded-lg border border-black/[.12] p-0.5 dark:border-white/[.18]">
+            <button
+              type="button"
+              onClick={() => setView("3d")}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                view === "3d"
+                  ? "bg-foreground text-background"
+                  : "text-zinc-600 dark:text-zinc-400"
+              }`}
+            >
+              Vista 3D
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("plan")}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                view === "plan"
+                  ? "bg-foreground text-background"
+                  : "text-zinc-600 dark:text-zinc-400"
+              }`}
+            >
+              Plano 2D
+            </button>
+          </div>
+
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            {view === "3d" ? "Three.js · WebGL" : "Plano tipo CAD"}
+          </span>
+        </div>
+
+        {view === "3d" ? (
+          <IndustrialScene
+            sectors={sectors}
+            onSelect={select}
+            focusRequest={focusRequest}
+          />
+        ) : (
+          <FloorPlan
+            sectors={sectors}
+            selectedCode={selectedSectorCode}
+            onSelect={(code) => select(code)}
+          />
+        )}
 
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Arrastrá para rotar · rueda para zoom · clic en un objeto para ver su
-          inventario. Los puntos de color indican el peor estado del sector.
+          {view === "3d"
+            ? "Arrastrá para rotar · rueda para zoom · clic en un objeto para ver su inventario."
+            : "Clic en un sector para ver su inventario. El plano es una vista 2D de referencia."}{" "}
+          Los puntos de color indican el peor estado del sector.
         </p>
       </div>
 
@@ -131,7 +179,10 @@ export default function InventoryWorkspace({
         location={selectedLocation}
         items={panelItems}
         onClose={() => select(null)}
-        onFocus={focus}
+        onFocus={(code) => {
+          setView("3d");
+          focus(code);
+        }}
       />
     </div>
   );

@@ -68,7 +68,8 @@ export default function InventoryPanel({
             {location.name}
           </h2>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            {location.code} · {units.toLocaleString("es-AR")} unidades
+            {location.code} · {units.toLocaleString("es-AR")}{" "}
+            {units === 1 ? "unidad" : "unidades"}
           </p>
         </div>
         <button
@@ -85,7 +86,7 @@ export default function InventoryPanel({
         onClick={() => onFocus(location.code)}
         className="self-start text-xs font-medium text-orange-600 underline-offset-4 hover:underline dark:text-orange-400"
       >
-        Enfocar en el mapa 3D
+        Enfocar en 3D
       </button>
 
       <div className="flex flex-col gap-2">

@@ -290,8 +290,8 @@ escala; para la hackathon sobra.
 ## 10. Inventario 3D y stock
 
 Ruta pública: **`/inventario`**. Es una planta industrial Oil & Gas navegable en 3D,
-conectada al inventario real de Postgres. La escritura (entradas/salidas) requiere
-sesión; la lectura es pública.
+con un plano 2D tipo CAD de respaldo, conectada al inventario real de Postgres. La
+escritura (entradas/salidas) requiere sesión; la lectura es pública.
 
 ### Arquitectura
 
@@ -302,13 +302,16 @@ sesión; la lectura es pública.
 | `src/components/inventory/inventory-workspace.tsx` | Estado de selección, navegación por sector y layout. |
 | `src/components/inventory/inventory-panel.tsx` | Panel lateral + formulario de movimientos. |
 | `src/components/inventory/inventory-table.tsx` | Búsqueda y filtros del inventario. |
+| `src/components/inventory/floor-plan.tsx` | Plano 2D tipo CAD (SVG) con sectores clickeables. |
 | `src/lib/inventory.ts` | Queries, dashboard, transacción de stock y tipos. |
 | `src/app/api/inventory/route.ts` | `GET /api/inventory`. |
 | `src/app/api/inventory/movements/route.ts` | `GET` historial / `POST` movimiento. |
 
 Three.js se usa directo (sin react-three-fiber) con `OrbitControls`. La escena se
 crea una sola vez en un `useEffect`; los cambios de estado (stock, selección) se
-propagan por props/refs, no recreando el canvas.
+propagan por props/refs, no recreando el canvas. El workspace también ofrece un
+**Plano 2D tipo CAD** en SVG, útil como referencia rápida y como fallback si el
+navegador no tiene WebGL.
 
 ### Modelo
 
@@ -489,6 +492,7 @@ Local (build de producción + `next start`):
 - `POST /api/inventory/movements` con sesión → 201; entrada 40→42 y salida 42→40.
 - Salida mayor al stock → 409 sin modificar el stock.
 - Navegador headless (Chrome + WebGL/SwiftShader): canvas 3D renderizado, 7 sectores, clic en “Repuestos” abre el panel con sus ítems, toggle de modo oscuro y sin errores de consola.
+- Toggle “Plano 2D”: SVG tipo CAD con 7 sectores, clic en “Maquinaria” abre su inventario.
 - `GET /api/auth/get-session` → 200 JSON (no 404).
 - `POST /api/auth/sign-up/email` → 200, sesión creada.
 - `POST /api/orders` con sesión → 201, `created_by` = email.

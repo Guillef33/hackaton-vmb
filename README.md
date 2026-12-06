@@ -43,7 +43,7 @@ Si ya tenés `.neon`, alcanza con `neon env pull`.
 | --- | --- | --- |
 | `/` | Público | Tablero con envíos demo. |
 | `/mapa` | Público | Mapa de la flota (OpenStreetMap + Leaflet). |
-| `/inventario` | Público | Planta 3D interactiva + inventario de almacén. |
+| `/inventario` | Público | Planta 3D interactiva + plano 2D + inventario de almacén. |
 | `/login` | Público | Ingresar o crear cuenta (email + contraseña). |
 | `/publicar` | Requiere sesión | Publicar pedidos con ventana de recepción. |
 | `POST /api/orders` | Requiere sesión | Crea un pedido. |
