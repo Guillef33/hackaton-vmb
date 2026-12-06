@@ -3,6 +3,10 @@
 Documento para el equipo y sus agentes. Explica qué está construido, cómo usarlo,
 qué modelo de datos hay detrás de los dos desafíos y qué conviene hacer después.
 
+> **Estado actual del código, mapa, multiempresa y próximos pasos técnicos:**
+> ver [`docs/AGENT-HANDOFF.md`](AGENT-HANDOFF.md). Este documento conserva el
+> contexto de dominio y los desafíos.
+
 - **Producción:** https://hackaton-vmb.vercel.app
 - **Repo:** https://github.com/Guillef33/hackaton-vmb
 - **Proyecto Neon:** `sweet-dream-41746352`, branch `main`
