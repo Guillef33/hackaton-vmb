@@ -20,6 +20,7 @@ export default function CompanySettingsForm({
   const [provider, setProvider] = useState(company.distribution_provider ?? "");
   const [planUrl, setPlanUrl] = useState(company.plan_image_url ?? "");
   const [description, setDescription] = useState(company.description ?? "");
+  const [planError, setPlanError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -145,10 +146,45 @@ export default function CompanySettingsForm({
         <span className="font-medium">Plano de planta (URL CAD/PNG/SVG)</span>
         <input
           className={inputClass}
-          value={planUrl}
+          value={planUrl.startsWith("data:") ? "" : planUrl}
           onChange={(event) => setPlanUrl(event.target.value)}
           placeholder="https://.../plano.svg"
         />
+      </label>
+
+      <label className="flex flex-col gap-1 text-xs">
+        <span className="font-medium">O subir un archivo (máx. 1.5 MB)</span>
+        <input
+          type="file"
+          accept=".svg,.png,.jpg,.jpeg,.webp"
+          className="text-xs"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            setPlanError(null);
+            if (file.size > 1.5 * 1024 * 1024) {
+              setPlanError("El archivo supera 1.5 MB.");
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result === "string") {
+                setPlanUrl(reader.result);
+              }
+            };
+            reader.readAsDataURL(file);
+          }}
+        />
+        {planUrl.startsWith("data:") && (
+          <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+            Archivo cargado listo para guardar.
+          </span>
+        )}
+        {planError && (
+          <span className="text-[11px] text-red-600 dark:text-red-400">
+            {planError}
+          </span>
+        )}
       </label>
 
       {error && (

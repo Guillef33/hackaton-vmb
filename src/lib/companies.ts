@@ -153,7 +153,7 @@ const DEFAULT_LOCATIONS = [
 
 export async function createCompany(
   input: NewCompany,
-  createdBy: string,
+  creator: { id: string; email: string },
 ): Promise<Company> {
   const client = await pool.connect();
 
@@ -175,7 +175,7 @@ export async function createCompany(
         input.distribution_provider ?? null,
         input.accent_color ?? "#f97316",
         input.plan_image_url ?? null,
-        createdBy,
+        creator.email,
       ],
     );
 
@@ -189,6 +189,12 @@ export async function createCompany(
     );
 
     const siteId = siteResult.rows[0].id;
+
+    await client.query(
+      `insert into company_members (company_id, user_id, email, role)
+       values ($1, $2, $3, 'owner')`,
+      [company.id, creator.id, creator.email],
+    );
 
     for (const [code, name, kind, sector] of DEFAULT_LOCATIONS) {
       await client.query(

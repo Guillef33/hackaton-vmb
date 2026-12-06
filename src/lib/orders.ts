@@ -38,15 +38,19 @@ export type NewOrder = {
   window_end: string;
 };
 
-export async function listSites(): Promise<Site[]> {
+export async function listSites(companyId: string): Promise<Site[]> {
   await io();
   const { rows } = await sql<Site>(
-    "select id, name, kind from sites order by name",
+    "select id, name, kind from sites where company_id = $1 order by name",
+    [companyId],
   );
   return rows;
 }
 
-export async function listRecentOrders(limit = 20): Promise<Order[]> {
+export async function listRecentOrders(
+  companyId: string,
+  limit = 20,
+): Promise<Order[]> {
   await io();
   const { rows } = await sql<Order>(
     `select o.id, o.code, o.customer, o.destination_site_id,
@@ -56,15 +60,17 @@ export async function listRecentOrders(limit = 20): Promise<Order[]> {
             o.status, o.created_by, o.created_at
        from orders o
        join sites s on s.id = o.destination_site_id
+      where o.company_id = $1
       order by o.created_at desc
-      limit $1`,
-    [limit],
+      limit $2`,
+    [companyId, limit],
   );
   return rows;
 }
 
 export async function createOrder(
   input: NewOrder,
+  companyId: string,
   createdBy: string,
 ): Promise<Order> {
   const code = `PED-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -72,10 +78,10 @@ export async function createOrder(
   const { rows } = await sql<Order>(
     `with inserted as (
        insert into orders (
-         code, customer, destination_site_id, cargo, required_tons, priority,
-         depends_on_activity, window_start, window_end, created_by
+         company_id, code, customer, destination_site_id, cargo, required_tons,
+         priority, depends_on_activity, window_start, window_end, created_by
        )
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        returning *
      )
      select i.id, i.code, i.customer, i.destination_site_id,
@@ -86,6 +92,7 @@ export async function createOrder(
        from inserted i
        join sites s on s.id = i.destination_site_id`,
     [
+      companyId,
       code,
       input.customer,
       input.destination_site_id,

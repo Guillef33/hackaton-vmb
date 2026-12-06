@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
+import { canEditCompany } from "@/lib/members";
 
 const SITE_KINDS = ["base", "yacimiento", "planta", "deposito"] as const;
 
@@ -25,13 +26,21 @@ export async function PATCH(
     kind: string;
     lat: number | null;
     lng: number | null;
+    company_id: string;
   }>(
-    "select name, kind, lat::float8 as lat, lng::float8 as lng from sites where id = $1",
+    "select name, kind, lat::float8 as lat, lng::float8 as lng, company_id from sites where id = $1",
     [id],
   );
 
   if (current.rows[0] === undefined) {
     return Response.json({ error: "Site not found" }, { status: 404 });
+  }
+
+  if (!(await canEditCompany(current.rows[0].company_id, session.user.id))) {
+    return Response.json(
+      { error: "No tenés permiso sobre esta empresa" },
+      { status: 403 },
+    );
   }
 
   const name =
@@ -62,4 +71,50 @@ export async function PATCH(
   );
 
   return Response.json({ site: rows[0] });
+}
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const current = await sql<{ company_id: string }>(
+    "select company_id from sites where id = $1",
+    [id],
+  );
+
+  if (current.rows[0] === undefined) {
+    return Response.json({ error: "Sitio no encontrado" }, { status: 404 });
+  }
+
+  if (!(await canEditCompany(current.rows[0].company_id, session.user.id))) {
+    return Response.json({ error: "Sin permiso" }, { status: 403 });
+  }
+
+  const refs = await sql<{ n: number }>(
+    `select (
+       (select count(*) from vehicles where current_site_id = $1) +
+       (select count(*) from orders where destination_site_id = $1) +
+       (select count(*) from workers where home_site_id = $1) +
+       (select count(*) from shifts where site_id = $1) +
+       (select count(*) from transfers where from_site_id = $1 or to_site_id = $1) +
+       (select count(*) from locations where site_id = $1)
+     )::int as n`,
+    [id],
+  );
+
+  if (refs.rows[0].n > 0) {
+    return Response.json(
+      { error: "El sitio tiene vehículos, pedidos, turnos o ubicaciones asociadas" },
+      { status: 409 },
+    );
+  }
+
+  await sql("delete from sites where id = $1", [id]);
+  return Response.json({ ok: true });
 }

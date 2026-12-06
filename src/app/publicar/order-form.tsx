@@ -9,7 +9,13 @@ function toLocalInput(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export default function OrderForm({ sites }: { sites: Site[] }) {
+export default function OrderForm({
+  sites,
+  companyId,
+}: {
+  sites: Site[];
+  companyId: string;
+}) {
   const router = useRouter();
   const [customer, setCustomer] = useState("");
   const [destination, setDestination] = useState(sites[0]?.id ?? "");
@@ -44,6 +50,7 @@ export default function OrderForm({ sites }: { sites: Site[] }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        company_id: companyId,
         customer,
         destination_site_id: destination,
         cargo,

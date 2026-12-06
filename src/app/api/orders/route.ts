@@ -1,5 +1,7 @@
 import { auth } from "@/lib/auth/server";
 import { createOrder, ORDER_PRIORITIES, type NewOrder } from "@/lib/orders";
+import { canEditCompany } from "@/lib/members";
+import { sql } from "@/lib/db";
 
 export async function POST(request: Request) {
   const { data: session } = await auth.getSession();
@@ -20,7 +22,34 @@ export async function POST(request: Request) {
     return Response.json({ error: parsed }, { status: 400 });
   }
 
-  const order = await createOrder(parsed, session.user.email);
+  const companyId =
+    typeof (body as Record<string, unknown>).company_id === "string"
+      ? ((body as Record<string, unknown>).company_id as string)
+      : "";
+
+  if (!companyId) {
+    return Response.json({ error: "`company_id` is required" }, { status: 400 });
+  }
+
+  if (!(await canEditCompany(companyId, session.user.id))) {
+    return Response.json(
+      { error: "No tenés permiso sobre esta empresa" },
+      { status: 403 },
+    );
+  }
+
+  const site = await sql<{ id: string }>(
+    "select id from sites where id = $1 and company_id = $2",
+    [parsed.destination_site_id, companyId],
+  );
+  if (site.rows[0] === undefined) {
+    return Response.json(
+      { error: "El destino no pertenece a la empresa" },
+      { status: 400 },
+    );
+  }
+
+  const order = await createOrder(parsed, companyId, session.user.email);
   return Response.json({ order }, { status: 201 });
 }
 

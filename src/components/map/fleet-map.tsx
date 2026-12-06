@@ -49,6 +49,7 @@ export default function FleetMap({
   sites,
   vehicles,
   editing,
+  trail,
   onSelect,
   onMoveSite,
   onMoveVehicle,
@@ -56,6 +57,7 @@ export default function FleetMap({
   sites: MapSite[];
   vehicles: MapVehicle[];
   editing: boolean;
+  trail?: Array<[number, number]>;
   onSelect: (value: { type: "site" | "vehicle"; id: string }) => void;
   onMoveSite: (id: string, lat: number, lng: number) => void;
   onMoveVehicle: (id: string, lat: number, lng: number) => void;
@@ -162,6 +164,15 @@ export default function FleetMap({
       marker.addTo(layer);
     }
 
+    if (trail && trail.length > 1) {
+      L.polyline(trail, {
+        color: "#f97316",
+        weight: 4,
+        opacity: 0.8,
+        dashArray: "8 8",
+      }).addTo(layer);
+    }
+
     if (!didFitRef.current) {
       const points: Array<[number, number]> = [
         ...sites.map((site) => [site.lat, site.lng] as [number, number]),
@@ -181,7 +192,7 @@ export default function FleetMap({
         didFitRef.current = true;
       }
     }
-  }, [sites, vehicles, editing]);
+  }, [sites, vehicles, editing, trail]);
 
   return (
     <div className="h-full w-full overflow-hidden rounded-xl border border-black/[.08] dark:border-white/[.12]">

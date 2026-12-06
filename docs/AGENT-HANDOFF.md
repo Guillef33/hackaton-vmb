@@ -18,7 +18,10 @@ Aplicación **multiempresa** de logística Oil & Gas con:
 - Plano 2D tipo CAD por empresa (SVG + plano de referencia opcional).
 - Inventario por empresa con movimientos y alta de productos.
 - Mapa de flota editable: depósitos, destinos y camiones (Leaflet).
-- Auth con Neon Auth (email + contraseña).
+- Auth con Neon Auth (email + contraseña) y **roles por empresa**
+  (owner/admin/operator/viewer) con enforcement en las APIs.
+- Pedidos por empresa, GPS con histórico/recorrido, auto-refresh y cambio de
+  contraseña.
 - Estética industrial (Space Grotesk + IBM Plex Mono, naranja/grafito).
 - Deploy en Vercel + Neon Postgres.
 
@@ -80,6 +83,7 @@ public/plano-vmb.svg              Plano demo para VMB
 
 src/lib/db.ts                     Pool singleton + attachDatabasePool
 src/lib/companies.ts              Empresas, stats, creación con planta base
+src/lib/members.ts                Roles y membresías por empresa
 src/lib/map.ts                    Sitios y camiones para el mapa
 src/lib/inventory.ts              Ítems, ubicaciones, dashboard, movimientos
 src/lib/orders.ts                 Pedidos (legacy, por ahora VMB)
@@ -97,10 +101,12 @@ src/app/publicar/page.tsx         Pedidos (legacy, default VMB)
 src/app/mapa/page.tsx             Redirect a /empresas/vmb/mapa
 src/app/inventario/page.tsx       Redirect a /empresas/vmb/inventario
 
-src/components/companies/         Cards, header/tabs, settings, create
-src/components/inventory/         Escena 3D, plano 2D, panel, tabla, alta ítem
+src/components/companies/         Cards, header/tabs, settings, create, members
+src/components/inventory/         Escena 3D, plano 2D, panel, tabla, alta/edición
 src/components/map/               Mapa Leaflet, workspace, editor
+src/components/auto-refresh.tsx   Polling de 20s para stock/mapa
 src/components/theme-toggle.tsx   Modo claro/oscuro
+scripts/smoke.mjs                 Smoke test de rutas públicas + 401
 src/app/api/...                   Auth, companies, sites, vehicles, items,
                                   inventory, movements, orders, shipments
 ```
@@ -139,6 +145,8 @@ src/app/api/...                   Auth, companies, sites, vehicles, items,
 | `locations` | Depósitos, racks, máquinas, áreas. `sector` mapea a la escena 3D. |
 | `items` | SKU, categoría, unidad, `stock`, `min_stock`, ubicación. |
 | `stock_movements` | Ledger `in`/`out` con usuario y referencias opcionales a pedido/entrega. |
+| `company_members` | `user_id`, `email`, rol. Bootstrap: usuarios existentes quedan owners de las empresas seed. |
+| `vehicle_positions` | Histórico GPS: lat/lng, velocidad, heading, fuente, timestamp. |
 
 `items.stock` es el saldo materializado para lecturas rápidas; los movimientos
 son la fuente de auditoría. `order_id`/`delivery_id` en el ledger están
@@ -185,9 +193,11 @@ reservados para conectar carga/descarga de camiones (pendiente).
 | `/` | Público | Directorio de empresas + alta de empresa (con sesión). |
 | `/empresas/[slug]` | Público | Resumen, distribución, plano, ubicaciones. |
 | `/empresas/[slug]/inventario` | Público | Planta 3D/2D, dashboard, tabla, alta de producto. |
-| `/empresas/[slug]/mapa` | Público | Mapa; edición con sesión. |
+| `/empresas/[slug]/mapa` | Público | Mapa; edición con sesión y roles. |
+| `/empresas/[slug]/publicar` | Sesión + operador | Pedidos de esa empresa. |
+| `/cuenta` | Sesión | Cambio de contraseña. |
 | `/login` | Público | Ingreso/registro. |
-| `/publicar` | Sesión | Pedidos (por ahora VMB/default). |
+| `/publicar` | Público | Redirect a `/empresas/vmb/publicar`. |
 | `/mapa`, `/inventario` | Público | Redirect a VMB. |
 
 ### Crear empresa
@@ -195,10 +205,27 @@ reservados para conectar carga/descarga de camiones (pendiente).
 `POST /api/companies` (auth) inserta la empresa + un sitio “Base principal” +
 las 10 ubicaciones estándar, en una transacción. No crea ítems.
 
-### Crear producto
+### Crear / editar producto
 
-`POST /api/items` (auth) crea SKU con categoría, unidad, stock, mínimo y
-ubicación. La UI está en “+ Producto” dentro del inventario.
+- `POST /api/items` (auth + operador) crea SKU con categoría, unidad, stock,
+  mínimo y ubicación.
+- `PATCH /api/items/[id]` edita nombre, categoría, unidad, mínimo, descripción y
+  ubicación.
+- `DELETE /api/items/[id]` borra solo si no tiene movimientos.
+- UI: “+ Producto” y “Editar” en la tabla del inventario.
+
+### Pedidos por empresa
+
+`/empresas/[slug]/publicar` requiere sesión y rol operador/admin/owner. El
+`POST /api/orders` exige `company_id`, valida membresía y que el sitio destino
+pertenezca a la empresa. `/publicar` redirige a VMB.
+
+### Roles
+
+`owner` y `admin` administran empresa y equipo; `operator` edita stock, sitios,
+camiones y pedidos; `viewer` solo lectura. Las APIs de escritura chequean
+`canEditCompany`/`canAdminCompany`. El equipo se gestiona desde el resumen de la
+empresa (agregar por email; el usuario debe existir en Neon Auth).
 
 ### Movimientos de stock
 
@@ -225,8 +252,13 @@ La UI hace `router.refresh()` después de mover.
 - `map-editor.tsx` — formulario de sitio/camión; `POST`/`PATCH`.
 - Iconos: `divIcon` con letra (B/Y/P/D) y camión “T” por estado.
 - Mapa a **70vh** (mín. 540px), no un recuadro chico.
-- APIs: `POST/PATCH /api/sites[/id]`, `/api/vehicles[/id]`.
+- APIs: `POST/PATCH/DELETE /api/sites[/id]`, `/api/vehicles[/id]`.
 - Drag de marcador → PATCH lat/lng → `router.refresh()`.
+- **GPS:** `POST /api/vehicles/[id]/position` inserta en `vehicle_positions` y
+  actualiza última posición; `GET` devuelve el histórico. Botón “Ver recorrido”
+  dibuja la polilínea.
+- `AutoRefresh` refresca cada 20 s (solo con la pestaña visible).
+- Borrar sitio/camión valida dependencias (409 si tienen referencias).
 - **Bug histórico resuelto:** react-leaflet 5 rompía al volver al mapa
   (`Map container is being reused`). No volver a introducirlo.
 
@@ -280,6 +312,7 @@ npm run db:migrate
 npm run dev
 npm run build
 npm run lint
+BASE_URL=http://localhost:3000 npm run smoke
 ```
 
 Deploy: push a `main` → Vercel. La migración no corre sola.
@@ -315,6 +348,13 @@ Checklist:
 6. Crear producto y verlo en la tabla.
 7. Mover stock (entrada/salida) y ver el historial.
 8. Navegar mapa → home → mapa sin errores de consola.
+9. `npm run smoke` (rutas públicas + guards 401).
+10. Roles: agregar/editar/quitar miembro desde el resumen; verificar 403 con un
+    usuario sin membresía.
+11. Pedidos: `/empresas/andes/publicar` crea un pedido con `company_id` correcto.
+12. Ítems: crear, editar y borrar; con movimientos debe dar 409.
+13. GPS: “Ver recorrido” dibuja la polilínea.
+14. `/cuenta`: cambiar contraseña y volver a iniciar sesión.
 
 Para pruebas de navegador se usó Chrome headless + Playwright contra WebGL
 (SwiftShader). No forma parte del repo.
@@ -323,20 +363,21 @@ Para pruebas de navegador se usó Chrome headless + Playwright contra WebGL
 
 ## 13. Limitaciones y deuda técnica
 
-1. **Sin membresías/roles por empresa.** Cualquier usuario autenticado edita todo.
-2. **`/publicar` sigue siendo global/default VMB.** Los pedidos no se eligen por
-   empresa desde la UI; `orders.company_id` existe pero no se usa ahí.
-3. **Plano CAD:** solo URL; no hay upload. Para archivos hace falta Object Storage.
-4. **Sectores 3D fijos.** No se pueden crear sectores arbitrarios con geometría.
-5. **Sin borrar** sitios, camiones o ítems; sin editar ítems/categorías.
-6. **Sin tiempo real.** Todo se actualiza con `router.refresh()`.
-7. **`shipments`** es demo legacy; no pertenece al dominio.
-8. **Sin tests automatizados.**
-9. **OSM** tiene política de uso; para producción a escala conviene MapTiler/
+1. **Bootstrap de roles:** los usuarios existentes quedaron owners de las empresas
+   seed. Un usuario nuevo no ve/edita empresas hasta que lo agreguen.
+2. **Plano CAD:** acepta URL o archivo chico como data URL (≤1.5 MB). No hay
+   Object Storage; para archivos grandes hace falta.
+3. **Sectores 3D fijos.** No se pueden crear sectores arbitrarios con geometría.
+4. **Borrar:** sitios/camiones/productos validan dependencias; no hay soft delete.
+5. **Tiempo real:** polling cada 20 s, no SSE/WebSocket.
+6. **`shipments`** es demo legacy; no pertenece al dominio.
+7. **Tests:** solo smoke test; faltan tests unitarios/integración.
+8. **OSM** tiene política de uso; para producción a escala conviene MapTiler/
    Mapbox/Google o tiles propios.
-10. **`updateCompany`** en `companies.ts` quedó sin uso (el PATCH usa SQL dinámico).
-11. **Auth emails** usan SMTP compartido de Neon; producción requiere SMTP propio.
-12. **Sin cambio/recuperación de contraseña.**
+9. **`updateCompany`** en `companies.ts` quedó sin uso (el PATCH usa SQL dinámico).
+10. **Auth emails** usan SMTP compartido de Neon; producción requiere SMTP propio.
+11. **Recuperación de contraseña:** hay cambio autenticado, no reset por email.
+12. **Clustering/geocercas** del mapa y replay avanzado siguen pendientes.
 13. Algunos nombres de tablas/columnas están en inglés y textos en español; seguir
     esa convención.
 14. La conexión local a Neon puede dar `ETIMEDOUT` esporádico; reintentar.
@@ -345,20 +386,17 @@ Para pruebas de navegador se usó Chrome headless + Playwright contra WebGL
 
 ## 14. Roadmap priorizado
 
-1. **Membresías/roles por empresa** (owner/admin/operator) y chequear `company_id`
-   en cada API.
-2. **Pedidos por empresa:** mover `/publicar` a `/empresas/[slug]/publicar` o
-   agregar selector; setear `company_id` al crear.
-3. **CRUD completo de ítems/categorías** (editar/borrar, filtros).
-4. **Upload de planos CAD** a Object Storage + editor de layout.
-5. **Conectar stock con entregas:** `load` al despachar, `unload` al recibir,
-   usando `stock_movements.order_id/delivery_id`.
-6. **Mapa:** clustering, geocercas, historial/replay, ingesta GPS
-   (`POST /api/vehicles/[id]/position`).
-7. **Tiempo real** con SSE o polling para stock/mapa.
-8. **Borrar entidades** con validación de dependencias.
-9. **Tests** de auth, stock transaction, APIs de mapa y creación de empresa.
-10. **Cambio de contraseña** y verificación de email.
+1. **Conectar stock con entregas:** `load` al despachar, `unload` al recibir,
+   usando `stock_movements.order_id/delivery_id` (requiere líneas de pedido).
+2. **Clustering/geocercas** y replay avanzado del mapa.
+3. **Object Storage** para planos CAD grandes y adjuntos.
+4. **Tiempo real** con SSE/WebSocket si el polling no alcanza.
+5. **Tests** unitarios/integración (auth, stock, APIs, roles).
+6. **Reset de contraseña por email** y verificación de email.
+7. **Soft delete / auditoría** de cambios.
+8. **Editor de planta 3D** (sectores/geometría configurables).
+9. **Asignación de pedidos a entregas** y reprogramación asistida.
+10. **KPIs y reportes** exportables.
 
 ---
 
@@ -411,6 +449,6 @@ dd802fb docs: record production auth verification
 1. `git pull` y revisar que `origin/main` sea `ab3b62e` o posterior.
 2. `npm install`, verificar `.env.local`, correr `npm run db:migrate`.
 3. `npm run dev` y validar home, empresa, inventario y mapa.
-4. Elegir una deuda del roadmap (idealmente roles por empresa) y escribir tests
-   antes de refactorizar.
+4. Elegir una deuda del roadmap (tests, clustering/geocercas, stock↔entregas) y
+   escribir tests antes de refactorizar.
 5. No romper: `npm run build`, `npm run lint` y el flujo de login → mapa.

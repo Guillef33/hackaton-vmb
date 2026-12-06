@@ -4,6 +4,7 @@ import { getCompanyBySlug } from "@/lib/companies";
 import { getCompanyMapData } from "@/lib/map";
 import CompanyHeader from "@/components/companies/company-header";
 import MapWorkspace from "@/components/map/map-workspace";
+import AutoRefresh from "@/components/auto-refresh";
 
 function MapSkeleton() {
   return (
@@ -29,6 +30,7 @@ async function CompanyMapContent({
   return (
     <>
       <CompanyHeader company={company} />
+      <AutoRefresh seconds={20} />
       <div className="mx-auto w-full max-w-[1600px] px-4 py-4">
         <MapWorkspace
           companyId={company.id}

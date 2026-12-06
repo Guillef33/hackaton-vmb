@@ -5,6 +5,7 @@ import { getCompanyBySlug, getCompanyStats, listCompanyLocations } from "@/lib/c
 import { listRecentMovements, type InventoryStatus } from "@/lib/inventory";
 import CompanyHeader from "@/components/companies/company-header";
 import CompanySettingsForm from "@/components/companies/company-settings-form";
+import MembersPanel from "@/components/companies/members-panel";
 
 const statusLabel: Record<InventoryStatus, string> = {
   ok: "Normal",
@@ -127,6 +128,16 @@ async function CompanyOverviewContent({
             </Link>
           </section>
         </div>
+
+        <section className="rounded-xl border border-black/[.08] bg-white p-6 dark:border-white/[.1] dark:bg-zinc-950">
+          <h2 className="text-lg font-semibold tracking-tight">
+            Equipo con acceso
+          </h2>
+          <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+            Roles por empresa. El creador queda como owner.
+          </p>
+          <MembersPanel companyId={company.id} />
+        </section>
 
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold tracking-tight">

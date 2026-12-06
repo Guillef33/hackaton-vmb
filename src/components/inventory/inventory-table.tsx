@@ -1,7 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { InventoryItem, InventoryStatus } from "@/lib/inventory";
+import { authClient } from "@/lib/auth/client";
+import ItemEditPanel from "./item-edit-panel";
+import type {
+  InventoryItem,
+  InventoryLocation,
+  InventoryStatus,
+} from "@/lib/inventory";
 
 const statusLabel: Record<InventoryStatus, string> = {
   ok: "Normal",
@@ -15,7 +21,15 @@ const statusClass: Record<InventoryStatus, string> = {
   out: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
 };
 
-export default function InventoryTable({ items }: { items: InventoryItem[] }) {
+export default function InventoryTable({
+  items,
+  locations,
+}: {
+  items: InventoryItem[];
+  locations: InventoryLocation[];
+}) {
+  const { data: session } = authClient.useSession();
+  const [editing, setEditing] = useState<InventoryItem | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [sector, setSector] = useState("all");
@@ -94,6 +108,15 @@ export default function InventoryTable({ items }: { items: InventoryItem[] }) {
         </div>
       </div>
 
+      {editing && (
+        <ItemEditPanel
+          key={editing.id}
+          item={editing}
+          locations={locations}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
       <div className="overflow-x-auto rounded-xl border border-black/[.08] dark:border-white/[.145]">
         <table className="w-full min-w-[820px] text-left text-sm">
           <thead className="bg-black/[.03] text-xs uppercase tracking-wide text-zinc-500 dark:bg-white/[.04] dark:text-zinc-400">
@@ -105,13 +128,14 @@ export default function InventoryTable({ items }: { items: InventoryItem[] }) {
               <th className="px-4 py-3 text-right font-medium">Stock</th>
               <th className="px-4 py-3 text-right font-medium">Mínimo</th>
               <th className="px-4 py-3 font-medium">Estado</th>
+              <th className="px-4 py-3 font-medium">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-black/[.06] dark:divide-white/[.08]">
             {filtered.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="px-4 py-6 text-zinc-600 dark:text-zinc-400"
                 >
                   No hay productos que coincidan con el filtro.
@@ -147,6 +171,19 @@ export default function InventoryTable({ items }: { items: InventoryItem[] }) {
                     >
                       {statusLabel[item.status]}
                     </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {session?.user ? (
+                      <button
+                        type="button"
+                        onClick={() => setEditing(item)}
+                        className="text-xs font-medium text-orange-600 underline-offset-4 hover:underline dark:text-orange-400"
+                      >
+                        Editar
+                      </button>
+                    ) : (
+                      <span className="text-xs text-zinc-400">—</span>
+                    )}
                   </td>
                 </tr>
               ))

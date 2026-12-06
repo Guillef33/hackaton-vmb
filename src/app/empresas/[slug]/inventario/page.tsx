@@ -6,6 +6,7 @@ import CompanyHeader from "@/components/companies/company-header";
 import InventoryWorkspace from "@/components/inventory/inventory-workspace";
 import InventoryTable from "@/components/inventory/inventory-table";
 import ItemCreateForm from "@/components/inventory/item-create-form";
+import AutoRefresh from "@/components/auto-refresh";
 
 const dateFormat = new Intl.DateTimeFormat("es-AR", {
   dateStyle: "short",
@@ -45,6 +46,7 @@ async function CompanyInventoryContent({
   return (
     <>
       <CompanyHeader company={company} />
+      <AutoRefresh seconds={20} />
 
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10">
         <div className="flex flex-col gap-2">
@@ -80,7 +82,7 @@ async function CompanyInventoryContent({
           <ItemCreateForm companyId={company.id} locations={locations} />
         </div>
 
-        <InventoryTable items={items} />
+        <InventoryTable items={items} locations={locations} />
 
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold tracking-tight">

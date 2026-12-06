@@ -17,20 +17,17 @@ export default function AuthNav() {
       >
         Empresas
       </Link>
-      <Link
-        href="/publicar"
-        className="font-medium transition-opacity hover:opacity-70"
-      >
-        Publicar
-      </Link>
 
       {isPending ? (
         <span className="text-zinc-400">...</span>
       ) : user ? (
         <>
-          <span className="hidden text-zinc-600 sm:inline dark:text-zinc-400">
+          <Link
+            href="/cuenta"
+            className="hidden text-zinc-600 underline-offset-4 hover:underline sm:inline dark:text-zinc-400"
+          >
             {user.email}
-          </span>
+          </Link>
           <button
             type="button"
             className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"

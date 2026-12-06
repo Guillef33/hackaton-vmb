@@ -16,6 +16,7 @@ export default function MapEditor({
   sites,
   companyId,
   onCancel,
+  onDelete,
 }: {
   target: MapTarget;
   site: MapSite | null;
@@ -23,6 +24,7 @@ export default function MapEditor({
   sites: MapSite[];
   companyId: string;
   onCancel: () => void;
+  onDelete?: () => void;
 }) {
   const router = useRouter();
   const isNew = target.id === null;
@@ -258,13 +260,27 @@ export default function MapEditor({
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-8 rounded-md bg-orange-600 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-      >
-        {pending ? "Guardando..." : "Guardar"}
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          type="submit"
+          disabled={pending}
+          className="h-8 flex-1 rounded-md bg-orange-600 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {pending ? "Guardando..." : "Guardar"}
+        </button>
+
+        {!isNew && onDelete && (
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm("¿Eliminar este elemento?")) onDelete();
+            }}
+            className="h-8 rounded-md border border-red-500/30 px-3 text-xs font-medium text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
+          >
+            Eliminar
+          </button>
+        )}
+      </div>
     </form>
   );
 }

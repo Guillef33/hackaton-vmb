@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
+import { canEditCompany } from "@/lib/members";
 
 export async function POST(request: Request) {
   const { data: session } = await auth.getSession();
@@ -18,6 +19,13 @@ export async function POST(request: Request) {
     typeof value.company_id === "string" ? value.company_id : "";
   if (!companyId) {
     return Response.json({ error: "`company_id` is required" }, { status: 400 });
+  }
+
+  if (!(await canEditCompany(companyId, session.user.id))) {
+    return Response.json(
+      { error: "No tenés permiso sobre esta empresa" },
+      { status: 403 },
+    );
   }
 
   const sku = typeof value.sku === "string" ? value.sku.trim() : "";

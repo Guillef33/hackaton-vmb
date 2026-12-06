@@ -27,6 +27,19 @@ npm run dev
 
 Si ya tenés `.neon`, alcanza con `neon env pull`.
 
+## Comandos
+
+```bash
+npm run dev
+npm run build
+npm run lint
+BASE_URL=http://localhost:3000 npm run smoke
+npm run db:migrate
+```
+
+Roles por empresa: `owner`, `admin`, `operator`, `viewer`. El creador queda como
+owner; los miembros se agregan por email desde el resumen de la empresa.
+
 ## Variables de entorno
 
 | Variable | Uso |
@@ -46,16 +59,22 @@ Si ya tenés `.neon`, alcanza con `neon env pull`.
 | `/` | Público | Directorio de empresas con métricas y estado de stock. |
 | `/empresas/[slug]` | Público | Resumen, distribución y plano de una empresa. |
 | `/empresas/[slug]/inventario` | Público | Planta 3D + plano 2D + inventario de esa empresa. |
-| `/empresas/[slug]/mapa` | Público | Sitios, destinos y camiones; editable con sesión. |
+| `/empresas/[slug]/mapa` | Público | Sitios, camiones y recorridos; editable con sesión. |
+| `/empresas/[slug]/publicar` | Sesión + operador | Publicar pedidos de esa empresa. |
+| `/cuenta` | Sesión | Cambiar contraseña. |
 | `/login` | Público | Ingresar o crear cuenta (email + contraseña). |
-| `/publicar` | Requiere sesión | Publicar pedidos con ventana de recepción. |
+| `/publicar` | Público | Redirect a `/empresas/vmb/publicar`. |
 | `POST /api/orders` | Requiere sesión | Crea un pedido. |
 | `GET /api/health` | Público | Healthcheck de Postgres. |
 | `GET /api/inventory?companyId=...` | Público | Inventario de una empresa. |
 | `GET/POST /api/inventory/movements` | GET público / POST con sesión | Historial y movimientos de stock. |
-| `POST /api/items` | Requiere sesión | Crear producto (SKU, categoría, stock, ubicación). |
-| `POST/PATCH /api/sites`, `/api/vehicles` | Requiere sesión | Editar sitios y camiones del mapa. |
-| `POST/PATCH /api/companies` | Requiere sesión | Crear o configurar empresas. |
+| `POST /api/items` | Sesión + operador | Crear producto (SKU, categoría, stock, ubicación). |
+| `PATCH/DELETE /api/items/[id]` | Sesión + operador | Editar o borrar producto. |
+| `POST/PATCH/DELETE /api/sites`, `/api/vehicles` | Sesión + operador | Editar/borrar sitios y camiones. |
+| `POST /api/vehicles/[id]/position` | Sesión + operador | Ingesta GPS (actualiza posición e histórico). |
+| `GET /api/vehicles/[id]/position` | Público | Histórico de posiciones. |
+| `POST/PATCH /api/companies` | Sesión + admin | Crear o configurar empresas. |
+| `GET/POST /api/companies/[id]/members` | Sesión + admin | Ver/agregar miembros y roles. |
 | `/api/auth/*` | Público | Proxy de Neon Auth. |
 
 ## Estructura

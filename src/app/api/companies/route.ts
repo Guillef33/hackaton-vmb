@@ -53,7 +53,7 @@ export async function POST(request: Request) {
             ? value.distribution_provider.trim()
             : null,
       },
-      session.user.email,
+      { id: session.user.id, email: session.user.email },
     );
 
     return Response.json({ company }, { status: 201 });

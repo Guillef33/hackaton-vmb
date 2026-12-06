@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
+import { canEditCompany } from "@/lib/members";
 
 const SITE_KINDS = ["base", "yacimiento", "planta", "deposito"] as const;
 
@@ -13,6 +14,13 @@ export async function POST(request: Request) {
   const parsed = parseSite(body);
   if (typeof parsed === "string") {
     return Response.json({ error: parsed }, { status: 400 });
+  }
+
+  if (!(await canEditCompany(parsed.company_id, session.user.id))) {
+    return Response.json(
+      { error: "No tenés permiso sobre esta empresa" },
+      { status: 403 },
+    );
   }
 
   const { rows } = await sql(

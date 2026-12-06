@@ -584,3 +584,73 @@ on conflict (sku) do nothing;
 update companies
    set plan_image_url = '/plano-vmb.svg'
  where slug = 'vmb' and plan_image_url is null;
+
+-- ---------------------------------------------------------------------------
+-- Membresías por empresa y posiciones GPS
+-- ---------------------------------------------------------------------------
+
+create table if not exists company_members (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  user_id text not null,
+  email text not null,
+  role text not null check (role in ('owner', 'admin', 'operator', 'viewer')),
+  created_at timestamptz not null default now(),
+  unique (company_id, user_id)
+);
+
+create index if not exists company_members_user_idx on company_members (user_id);
+create index if not exists company_members_company_idx on company_members (company_id);
+
+-- Bootstrap: los usuarios existentes de Neon Auth quedan como owners de las
+-- empresas seed para no perder acceso.
+do $$
+begin
+  if to_regclass('neon_auth."user"') is not null then
+    insert into company_members (company_id, user_id, email, role)
+    select c.id, u.id, u.email, 'owner'
+      from companies c
+      cross join neon_auth."user" u
+    on conflict (company_id, user_id) do nothing;
+  end if;
+end $$;
+
+create table if not exists vehicle_positions (
+  id bigserial primary key,
+  company_id uuid not null references companies (id),
+  vehicle_id uuid not null references vehicles (id) on delete cascade,
+  lat numeric(9, 6) not null,
+  lng numeric(9, 6) not null,
+  speed_kmh numeric(6, 1),
+  heading smallint,
+  source text not null default 'gps'
+    check (source in ('gps', 'driver_app', 'manual', 'simulation')),
+  recorded_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists vehicle_positions_vehicle_time_idx
+  on vehicle_positions (vehicle_id, recorded_at desc);
+
+-- Historial demo para que el mapa pueda mostrar un recorrido.
+insert into vehicle_positions (company_id, vehicle_id, lat, lng, source, recorded_at)
+select v.company_id, v.id,
+       -38.9459 + (g * 0.1),
+       -68.0524 - (g * 0.14),
+       'simulation',
+       now() - ((5 - g) * interval '10 minutes')
+from vehicles v
+cross join generate_series(0, 5) as g
+where v.plate = 'VMB-101'
+  and not exists (select 1 from vehicle_positions p where p.vehicle_id = v.id);
+
+insert into vehicle_positions (company_id, vehicle_id, lat, lng, source, recorded_at)
+select v.company_id, v.id,
+       -38.3502 + (g * 0.02),
+       -68.7801 - (g * 0.02),
+       'simulation',
+       now() - ((5 - g) * interval '10 minutes')
+from vehicles v
+cross join generate_series(0, 5) as g
+where v.plate = 'AND-201'
+  and not exists (select 1 from vehicle_positions p where p.vehicle_id = v.id);

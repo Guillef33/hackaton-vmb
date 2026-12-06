@@ -53,6 +53,7 @@ export default function MapWorkspace({
   const { data: session, isPending } = authClient.useSession();
   const [editing, setEditing] = useState(false);
   const [target, setTarget] = useState<MapTarget | null>(null);
+  const [trail, setTrail] = useState<Array<[number, number]>>([]);
   const [error, setError] = useState<string | null>(null);
 
   const selectedSite =
@@ -64,6 +65,48 @@ export default function MapWorkspace({
     target?.type === "vehicle" && target.id
       ? (vehicles.find((vehicle) => vehicle.id === target.id) ?? null)
       : null;
+
+  async function loadTrail(vehicleId: string) {
+    setError(null);
+    const response = await fetch(
+      `/api/vehicles/${vehicleId}/position?limit=200`,
+    );
+
+    if (!response.ok) {
+      setError("No se pudo cargar el recorrido.");
+      return;
+    }
+
+    const payload = (await response.json()) as {
+      positions: Array<{ lat: number; lng: number }>;
+    };
+
+    if (payload.positions.length === 0) {
+      setError("El vehículo no tiene posiciones registradas.");
+      setTrail([]);
+      return;
+    }
+
+    setTrail(
+      payload.positions.map((position) => [position.lat, position.lng]),
+    );
+  }
+
+  async function remove(type: "site" | "vehicle", id: string) {
+    setError(null);
+    const response = await fetch(`/api/${type}s/${id}`, { method: "DELETE" });
+
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      setError(payload.error ?? "No se pudo eliminar.");
+      return;
+    }
+
+    setTarget(null);
+    router.refresh();
+  }
 
   async function move(
     type: "site" | "vehicle",
@@ -195,6 +238,27 @@ export default function MapWorkspace({
           ))}
         </div>
 
+        {target?.type === "vehicle" && target.id && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void loadTrail(target.id as string)}
+              className="flex-1 rounded-md border border-black/[.12] px-2 py-1.5 text-xs font-medium transition-colors hover:bg-black/[.04] dark:border-white/[.18] dark:hover:bg-white/[.06]"
+            >
+              Ver recorrido
+            </button>
+            {trail.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTrail([])}
+                className="rounded-md border border-black/[.12] px-2 py-1.5 text-xs text-zinc-500 dark:border-white/[.18]"
+              >
+                Limpiar
+              </button>
+            )}
+          </div>
+        )}
+
         {target && editing && (
           <MapEditor
             key={`${target.type}-${target.id ?? "new"}`}
@@ -204,6 +268,11 @@ export default function MapWorkspace({
             sites={sites}
             companyId={companyId}
             onCancel={() => setTarget(null)}
+            onDelete={
+              target.id
+                ? () => void remove(target.type, target.id as string)
+                : undefined
+            }
           />
         )}
 
@@ -221,6 +290,7 @@ export default function MapWorkspace({
           sites={sites}
           vehicles={vehicles}
           editing={editing}
+          trail={trail}
           onSelect={(value) => setTarget(value)}
           onMoveSite={(id, lat, lng) => void move("site", id, lat, lng)}
           onMoveVehicle={(id, lat, lng) => void move("vehicle", id, lat, lng)}

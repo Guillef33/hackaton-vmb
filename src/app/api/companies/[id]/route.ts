@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import type { QueryParam } from "@/lib/db";
+import { canAdminCompany } from "@/lib/members";
 
 const DISTRIBUTION_MODES = ["own", "external", "hybrid"] as const;
 
@@ -24,6 +25,14 @@ export async function PATCH(
   }
 
   const { id } = await params;
+
+  if (!(await canAdminCompany(id, session.user.id))) {
+    return Response.json(
+      { error: "No tenés permiso para administrar esta empresa" },
+      { status: 403 },
+    );
+  }
+
   const body = await request.json().catch(() => null);
 
   if (typeof body !== "object" || body === null) {
