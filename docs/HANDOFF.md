@@ -18,6 +18,8 @@ qué modelo de datos hay detrás de los dos desafíos y qué conviene hacer desp
 | Base Next.js + Neon Postgres | Funcionando |
 | Login / registro con email y contraseña | Funcionando |
 | Publicación de pedidos (protegida) | Funcionando |
+| Mapa de flota (OSM + Leaflet) | Funcionando |
+| Modo claro / oscuro | Funcionando |
 | Modelo de datos de los 2 desafíos | Creado con seeds |
 | UI de reprogramación / cobertura de turnos | Pendiente (a propósito) |
 | Migraciones | Manuales (`npm run db:migrate`) |
@@ -114,8 +116,8 @@ sites ──< vehicles
 
 | Tabla | Para qué |
 | --- | --- |
-| `sites` | Nodos logísticos: base, yacimiento, planta, depósito. |
-| `vehicles` | Flota: patente, capacidad (t), sitio actual, estado. |
+| `sites` | Nodos logísticos: base, yacimiento, planta, depósito. Incluye `lat`/`lng`. |
+| `vehicles` | Flota: patente, capacidad (t), sitio actual, estado y última posición conocida (`last_lat`, `last_lng`, `last_seen_at`). |
 | `orders` | Pedido: cliente, destino, carga, toneladas, prioridad 1–3, actividad dependiente, ventana de recepción, estado, `created_by`. |
 | `deliveries` | Asignación pedido ↔ vehículo: llegada planificada, ETA, llegada real, demora en minutos, estado, `replanned_from_id` para cadenas de reprogramación. |
 | `workers` | Dotación: nombre, rol, sitio base. |
@@ -247,12 +249,47 @@ traslados. Es el siguiente paso natural si el equipo quiere una sola lógica.
 
 ---
 
-## 9. Verificación realizada
+## 9. Mapa de flota y modo oscuro
+
+### Mapa
+
+- Ruta pública: `/mapa`.
+- Servicio: **OpenStreetMap** (tiles) + **Leaflet** vía `react-leaflet`. Sin API key
+  ni cuenta, ideal para el MVP.
+- Componentes:
+  - `src/app/mapa/page.tsx` — Server Component, trae la flota y arma stats/tabla.
+  - `src/app/mapa/truck-map.tsx` — wrapper client con `dynamic(..., { ssr: false })`.
+  - `src/app/mapa/leaflet-map.tsx` — Leaflet real; marcadores por estado.
+  - `src/lib/fleet.ts` — query `listVehicleLocations()`.
+- Posición: `coalesce(vehicles.last_lat, sites.lat)` + `last_lng`. Si no hay GPS,
+  cae a la coordenada del sitio actual.
+- Los marcadores se colorean: verde disponible, azul en ruta, ámbar mantenimiento.
+- Leaflet se importa solo en cliente (`ssr: false`) porque usa `window` al cargar.
+
+**Para Javier (mejora sugerida):** reemplazar OSM por MapLibre/MapTiler/Google si
+hace falta más calidad, sumar un endpoint `POST /api/vehicles/[id]/position` para
+GPS real, clustering y geocercas. OSM tiene política de uso para producción a
+escala; para la hackathon sobra.
+
+### Modo oscuro
+
+- Tailwind 4 con variante por clase: `@custom-variant dark (...)` en `globals.css`.
+- Un script inline en `src/app/layout.tsx` aplica el tema antes del primer paint
+  (lee `localStorage.theme` o `prefers-color-scheme`).
+- `src/components/theme-toggle.tsx` alterna la clase `dark` en `<html>` y persiste
+  la preferencia. No usa estado de React, así que no hay mismatch de hidratación.
+- Los tiles de Leaflet se invierten por CSS en modo oscuro.
+
+---
+
+## 10. Verificación realizada
 
 Local (build de producción + `next start`):
 
 - `GET /` → 200.
 - `GET /login` → 200.
+- `GET /mapa` → 200 con las 3 patentes (VMB-101/102/103) y sus coordenadas.
+- Toggle de tema presente y script anti-flash en el HTML.
 - `GET /publicar` sin sesión → 307 a `/login`.
 - `GET /publicar` con sesión → 200 y lista pedidos.
 - `GET /api/auth/get-session` → 200 JSON (no 404).
@@ -273,11 +310,13 @@ Producción (https://hackaton-vmb.vercel.app, commit `5f51940`):
 
 ---
 
-## 10. Próximos pasos sugeridos
+## 11. Próximos pasos sugeridos
 
 1. UI de reprogramación con comparación “protegidas vs postergadas”.
 2. Endpoint de sugerencia de reprogramación (prioridad + ventana + actividad).
 3. Página de turnos/traslados con conflictos y costos.
 4. Vista `planned_tasks` y un único motor de reasignación.
-5. Cambio/recuperación de contraseña y verificación de email.
-6. Tests de los endpoints y de las queries críticas.
+5. GPS real: `POST /api/vehicles/[id]/position` que actualice `last_lat/lng/last_seen_at`.
+6. Mejorar el mapa (proveedor de tiles, clustering, geocercas, sitios y pedidos).
+7. Cambio/recuperación de contraseña y verificación de email.
+8. Tests de los endpoints y de las queries críticas.

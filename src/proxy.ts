@@ -5,6 +5,7 @@ export default auth.middleware({
   publicRoutes: [
     "/",
     "/login",
+    "/mapa",
     "/api/health",
     "/api/shipments",
     // Las APIs validan la sesión en el handler para devolver 401 JSON

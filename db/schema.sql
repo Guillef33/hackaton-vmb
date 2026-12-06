@@ -29,8 +29,14 @@ on conflict (tracking_code) do nothing;
 create table if not exists sites (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,
-  kind text not null check (kind in ('base', 'yacimiento', 'planta', 'deposito'))
+  kind text not null check (kind in ('base', 'yacimiento', 'planta', 'deposito')),
+  lat numeric(9, 6),
+  lng numeric(9, 6)
 );
+
+-- Para bases creadas antes de agregar coordenadas.
+alter table sites add column if not exists lat numeric(9, 6);
+alter table sites add column if not exists lng numeric(9, 6);
 
 create table if not exists vehicles (
   id uuid primary key default gen_random_uuid(),
@@ -39,8 +45,16 @@ create table if not exists vehicles (
   current_site_id uuid references sites (id),
   status text not null default 'available'
     check (status in ('available', 'on_route', 'maintenance')),
+  -- Última posición conocida del camión (GPS o estimada por sitio).
+  last_lat numeric(9, 6),
+  last_lng numeric(9, 6),
+  last_seen_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+alter table vehicles add column if not exists last_lat numeric(9, 6);
+alter table vehicles add column if not exists last_lng numeric(9, 6);
+alter table vehicles add column if not exists last_seen_at timestamptz;
 
 create table if not exists orders (
   id uuid primary key default gen_random_uuid(),
@@ -127,21 +141,32 @@ create index if not exists transfers_worker_idx on transfers (worker_id);
 -- Datos de ejemplo
 -- ---------------------------------------------------------------------------
 
-insert into sites (name, kind)
+insert into sites (name, kind, lat, lng)
 values
-  ('Neuquén', 'base'),
-  ('Añelo', 'base'),
-  ('Rincón de los Sauces', 'yacimiento'),
-  ('Zapala', 'planta'),
-  ('Cutral Có', 'deposito')
+  ('Neuquén', 'base', -38.951600, -68.059100),
+  ('Añelo', 'base', -38.354100, -68.787600),
+  ('Rincón de los Sauces', 'yacimiento', -37.389700, -68.920600),
+  ('Zapala', 'planta', -38.899200, -70.054400),
+  ('Cutral Có', 'deposito', -38.934200, -69.230600)
 on conflict (name) do nothing;
 
-insert into vehicles (plate, capacity_tons, current_site_id, status)
+-- Completar coordenadas en bases que ya existían.
+update sites set lat = -38.951600, lng = -68.059100 where name = 'Neuquén' and (lat is null or lng is null);
+update sites set lat = -38.354100, lng = -68.787600 where name = 'Añelo' and (lat is null or lng is null);
+update sites set lat = -37.389700, lng = -68.920600 where name = 'Rincón de los Sauces' and (lat is null or lng is null);
+update sites set lat = -38.899200, lng = -70.054400 where name = 'Zapala' and (lat is null or lng is null);
+update sites set lat = -38.934200, lng = -69.230600 where name = 'Cutral Có' and (lat is null or lng is null);
+
+insert into vehicles (plate, capacity_tons, current_site_id, status, last_lat, last_lng, last_seen_at)
 values
-  ('VMB-101', 30, (select id from sites where name = 'Neuquén'), 'available'),
-  ('VMB-102', 25, (select id from sites where name = 'Añelo'), 'on_route'),
-  ('VMB-103', 18, (select id from sites where name = 'Rincón de los Sauces'), 'available')
+  ('VMB-101', 30, (select id from sites where name = 'Neuquén'), 'available', -38.945900, -68.052400, now()),
+  ('VMB-102', 25, (select id from sites where name = 'Añelo'), 'on_route', -38.349800, -68.781200, now()),
+  ('VMB-103', 18, (select id from sites where name = 'Rincón de los Sauces'), 'available', -37.386100, -68.915400, now())
 on conflict (plate) do nothing;
+
+update vehicles set last_lat = -38.945900, last_lng = -68.052400, last_seen_at = now() where plate = 'VMB-101' and last_lat is null;
+update vehicles set last_lat = -38.349800, last_lng = -68.781200, last_seen_at = now() where plate = 'VMB-102' and last_lat is null;
+update vehicles set last_lat = -37.386100, last_lng = -68.915400, last_seen_at = now() where plate = 'VMB-103' and last_lat is null;
 
 insert into orders (
   code, customer, destination_site_id, cargo, required_tons, priority,

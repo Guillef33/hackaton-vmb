@@ -12,6 +12,12 @@ export default function AuthNav() {
   return (
     <nav className="flex items-center gap-4 text-sm">
       <Link
+        href="/mapa"
+        className="font-medium transition-opacity hover:opacity-70"
+      >
+        Mapa
+      </Link>
+      <Link
         href="/publicar"
         className="font-medium transition-opacity hover:opacity-70"
       >

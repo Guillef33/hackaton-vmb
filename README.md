@@ -2,7 +2,7 @@
 
 Repositorio del equipo 3D para crear una solución de logística para el Hackatón de Vaca Muerta Build.
 
-Base del proyecto: **Next.js 16 (App Router)** + **Neon Postgres** + **Neon Auth**, pensada para desplegar en Vercel.
+Base del proyecto: **Next.js 16 (App Router)** + **Neon Postgres** + **Neon Auth**, mapa con **OpenStreetMap/Leaflet**, pensada para desplegar en Vercel.
 
 El detalle del modelo de datos, los desafíos y las convenciones para agentes está en [`docs/HANDOFF.md`](docs/HANDOFF.md).
 
@@ -42,6 +42,7 @@ Si ya tenés `.neon`, alcanza con `neon env pull`.
 | Ruta | Acceso | Qué hace |
 | --- | --- | --- |
 | `/` | Público | Tablero con envíos demo. |
+| `/mapa` | Público | Mapa de la flota (OpenStreetMap + Leaflet). |
 | `/login` | Público | Ingresar o crear cuenta (email + contraseña). |
 | `/publicar` | Requiere sesión | Publicar pedidos con ventana de recepción. |
 | `POST /api/orders` | Requiere sesión | Crea un pedido. |
@@ -56,12 +57,15 @@ db/schema.sql                    Tablas + datos de ejemplo
 scripts/db-migrate.mjs           Aplica el schema con la conexión directa
 src/lib/db.ts                    Pool de pg + attachDatabasePool (Vercel)
 src/lib/orders.ts                Acceso a pedidos y sitios
+src/lib/fleet.ts                 Posiciones de la flota para el mapa
 src/lib/auth/server.ts           createNeonAuth (servidor)
 src/lib/auth/client.ts           createAuthClient (browser)
+src/app/mapa/page.tsx            Mapa de camiones
 src/app/login/page.tsx           Login / registro
 src/app/publicar/page.tsx        Formulario protegido de pedidos
 src/app/api/auth/[...path]/      Proxy de Neon Auth
 src/app/api/orders/route.ts      POST de pedidos
+src/components/theme-toggle.tsx  Modo claro/oscuro
 src/proxy.ts                     Middleware de sesión
 ```
 
