@@ -20,6 +20,7 @@ qué modelo de datos hay detrás de los dos desafíos y qué conviene hacer desp
 | Publicación de pedidos (protegida) | Funcionando |
 | Mapa de flota (OSM + Leaflet) | Funcionando |
 | Modo claro / oscuro | Funcionando |
+| Origen de datos y tracking | Documentado en la sección 10 |
 | Modelo de datos de los 2 desafíos | Creado con seeds |
 | UI de reprogramación / cobertura de turnos | Pendiente (a propósito) |
 | Migraciones | Manuales (`npm run db:migrate`) |
@@ -282,7 +283,115 @@ escala; para la hackathon sobra.
 
 ---
 
-## 10. Verificación realizada
+## 10. Origen de datos y tracking (análisis)
+
+Preguntas abiertas del desafío: **¿de dónde nace la información?** y **¿cómo se
+sigue el minuto a minuto?** Acá quedan las opciones, los supuestos y una
+recomendación para el MVP. La decisión final depende de qué sistemas tenga la
+empresa y de qué datos quiera exponer.
+
+### 10.1 Origen de la información
+
+| Fuente | Latencia | Esfuerzo | Cuándo conviene |
+| --- | --- | --- | --- |
+| ERP / TMS vía API | minutos | alto (credenciales, mapeo, contrato) | producción; el ERP ya es dueño de pedidos y ventanas |
+| Webhooks / eventos | segundos | alto | si el TMS expone eventos de pedido, asignación y arribo |
+| CSV periódico | horas / por turno | bajo | MVP, empresas sin API, backfill histórico |
+| Carga manual en la app | inmediata | bajo | pedidos ad-hoc y correcciones de despacho |
+
+**Recomendación MVP:** carga manual (ya existe `/publicar`) **+ importación CSV
+idempotente**. El CSV se sube por turno desde despacho y hace upsert por `code`
+(o por `external_id` si el origen es un ERP). Así la demo funciona sin depender
+de una integración y el modelo queda listo para conectar el sistema real.
+
+**Producción:** el TMS/ERP es la fuente de verdad. La app no inventa pedidos:
+los sincroniza por API o eventos. El CSV queda como fallback y para backfill.
+
+Contrato mínimo del CSV:
+
+```text
+code,customer,destination,cargo,required_tons,priority,depends_on_activity,window_start,window_end,status,vehicle_plate
+```
+
+Columnas sugeridas para cuando llegue la integración:
+
+- `orders.external_id` — id del pedido en el ERP/TMS.
+- `orders.source` — `manual` | `csv` | `tms`.
+- Una tabla `data_imports` (archivo, origen, filas, errores, fecha) para auditar
+  cada carga.
+
+### 10.2 Tracking minuto a minuto
+
+| Mecanismo | Frecuencia | Intervención humana | Costo |
+| --- | --- | --- | --- |
+| GPS telemático de la flota | 30–60 s | ninguna | hardware + abono |
+| App del chofer con ping | 1–5 min | media (app abierta, datos) | bajo |
+| Actualización manual por hitos | por evento (salió, llegó) | alta | nulo |
+| Híbrido | GPS + excepciones | baja | medio |
+
+**Recomendación:** GPS de la flota como fuente de posición y el humano solo para
+excepciones (demora, rechazo de carga, cambio de ventana). Si no hay GPS, app del
+chofer con ping cada 2–5 minutos. Actualizar “salió / llegó” a mano no alcanza
+para responder la pregunta del desafío.
+
+Para la hackathon alcanza con **simular pings** contra un endpoint y refrescar el
+mapa cada 15–30 s. No hace falta WebSocket todavía.
+
+**Modelo actual:** `vehicles.last_lat`, `last_lng`, `last_seen_at` guardan solo la
+última posición (lectura rápida para el mapa). Si se quiere histórico o replay,
+agregar una tabla append-only:
+
+```sql
+create table vehicle_positions (
+  id bigserial primary key,
+  vehicle_id uuid not null references vehicles (id),
+  lat numeric(9, 6) not null,
+  lng numeric(9, 6) not null,
+  speed_kmh numeric(5, 1),
+  heading smallint,
+  recorded_at timestamptz not null,
+  source text not null check (source in ('gps', 'driver_app', 'manual')),
+  created_at timestamptz not null default now()
+);
+
+create index vehicle_positions_vehicle_time_idx
+  on vehicle_positions (vehicle_id, recorded_at desc);
+```
+
+La última posición se puede mantener por trigger o por job, y conviene definir
+retención (30–90 días) por costo y privacidad.
+
+### 10.3 Implicancias para el mapa (para Javier)
+
+- **Proveedor:** OSM + Leaflet sirve para el MVP. Si se necesita más calidad,
+  evaluar MapLibre + MapTiler, Mapbox o Google Maps por costo, términos de uso y
+  cobertura en Vaca Muerta. OSM tiene política de uso para producción a escala.
+- **Ingesta:** `POST /api/vehicles/[id]/position` autenticado con token del
+  proveedor; validar rango de coordenadas y actualizar `last_*` + insertar en
+  `vehicle_positions`.
+- **Refresco:** polling cada 15–30 s para el MVP; SSE o WebSocket solo si se
+  necesita tiempo real real.
+- **Features:** clustering, geocercas, ETA recalculada, historial/playback,
+  indicador de “última señal hace X” y marcadores de sitios/pedidos.
+- **Performance:** cachear últimas posiciones, no traer el histórico al mapa,
+  indexar por `vehicle_id + recorded_at` y decimar puntos para polilíneas.
+- **Privacidad:** la ubicación del chofer es dato personal. Definir acceso,
+  retención y anonimización.
+- **Fallas esperables:** cobertura intermitente, GPS sin señal, proveedor caído.
+  El mapa tiene que mostrar la antigüedad del dato, no una posición “fresca”
+  inventada.
+
+### 10.4 Supuestos para la hackathon
+
+- Los pedidos viven hoy en un ERP/TMS, pero para la demo se cargan a mano o por CSV.
+- Los camiones van a tener GPS de flota; si no, app del chofer.
+- Despacho y recepción definen prioridad y ventanas.
+- No hay integración real con el ERP ni con el proveedor GPS en la hackathon: se
+  documentan los contratos y se simulan los datos.
+
+---
+
+## 11. Verificación realizada
 
 Local (build de producción + `next start`):
 
@@ -310,13 +419,14 @@ Producción (https://hackaton-vmb.vercel.app, commit `5f51940`):
 
 ---
 
-## 11. Próximos pasos sugeridos
+## 12. Próximos pasos sugeridos
 
 1. UI de reprogramación con comparación “protegidas vs postergadas”.
 2. Endpoint de sugerencia de reprogramación (prioridad + ventana + actividad).
 3. Página de turnos/traslados con conflictos y costos.
 4. Vista `planned_tasks` y un único motor de reasignación.
-5. GPS real: `POST /api/vehicles/[id]/position` que actualice `last_lat/lng/last_seen_at`.
-6. Mejorar el mapa (proveedor de tiles, clustering, geocercas, sitios y pedidos).
-7. Cambio/recuperación de contraseña y verificación de email.
-8. Tests de los endpoints y de las queries críticas.
+5. Importador CSV idempotente de pedidos (`code`/`external_id`).
+6. GPS real: `POST /api/vehicles/[id]/position` + tabla `vehicle_positions`.
+7. Mejorar el mapa (proveedor de tiles, clustering, geocercas, sitios y pedidos).
+8. Cambio/recuperación de contraseña y verificación de email.
+9. Tests de los endpoints y de las queries críticas.
