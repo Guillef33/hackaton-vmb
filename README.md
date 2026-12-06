@@ -62,7 +62,9 @@ Estados válidos: `pending`, `in_transit`, `delivered`, `cancelled`.
 
 ## Deploy en Vercel
 
-1. Importar el repo en Vercel.
+1. Importar el repo en Vercel y verificar que **Framework Preset** sea `Next.js`.
+   Si el proyecto se creó cuando el repo todavía no tenía la app, queda en `Other`
+   y Vercel sirve `public/` como sitio estático: todas las rutas dan 404.
 2. Cargar en *Environment Variables*: `DATABASE_URL`, `DATABASE_URL_UNPOOLED` y `NEON_BRANCH`
    (mismos valores que `.env.local`).
 3. Deploy. Next.js usa Fluid compute por defecto y `attachDatabasePool` libera las
