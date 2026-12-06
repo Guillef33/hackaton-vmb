@@ -99,9 +99,14 @@ function labelSprite(text: string, color: number) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: texture, transparent: true }),
+    new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      // Tamaño constante en pantalla: evita etiquetas gigantes al hacer zoom.
+      sizeAttenuation: false,
+    }),
   );
-  sprite.scale.set(11, 2.75, 1);
+  sprite.scale.set(0.18, 0.045, 1);
   return sprite;
 }
 
@@ -602,7 +607,7 @@ export default function IndustrialScene({
       const point = focusPoints.get(code);
       if (!point) return;
 
-      const offset = new THREE.Vector3(9, 11, 11);
+      const offset = new THREE.Vector3(18, 15, 18);
       focusRef.current = {
         code,
         camera: point.clone().add(offset),

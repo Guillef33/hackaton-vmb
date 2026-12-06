@@ -488,6 +488,7 @@ Local (build de producción + `next start`):
 - `POST /api/inventory/movements` sin sesión → 401.
 - `POST /api/inventory/movements` con sesión → 201; entrada 40→42 y salida 42→40.
 - Salida mayor al stock → 409 sin modificar el stock.
+- Navegador headless (Chrome + WebGL/SwiftShader): canvas 3D renderizado, 7 sectores, clic en “Repuestos” abre el panel con sus ítems, toggle de modo oscuro y sin errores de consola.
 - `GET /api/auth/get-session` → 200 JSON (no 404).
 - `POST /api/auth/sign-up/email` → 200, sesión creada.
 - `POST /api/orders` con sesión → 201, `created_by` = email.
