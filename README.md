@@ -4,7 +4,7 @@ Repositorio del equipo 3D para crear una solución de logística para el Hackat�
 
 Base del proyecto: **Next.js 16 (App Router)** + **Neon Postgres** + **Neon Auth**, mapa con **OpenStreetMap/Leaflet**, pensada para desplegar en Vercel.
 
-El detalle del modelo de datos, los desafíos y las convenciones para agentes está en [`docs/HANDOFF.md`](docs/HANDOFF.md).
+El detalle del modelo de datos, los desafíos y las convenciones para agentes está en [`docs/HANDOFF.md`](docs/HANDOFF.md). La propuesta de monitoreo de stock por etapas está en [`docs/STOCK-MONITORING.md`](docs/STOCK-MONITORING.md).
 
 ## Requisitos
 

@@ -135,6 +135,9 @@ de los desafíos.
 
 `db/schema.sql` es idempotente: se puede volver a correr.
 
+> **Monitoreo de stock en almacén/CD:** propuesta completa por etapas, tecnologías
+> y roadmap en [`docs/STOCK-MONITORING.md`](STOCK-MONITORING.md).
+
 ---
 
 ## 5. Desafío A — Reprogramación de entregas ante demoras
