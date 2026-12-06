@@ -261,7 +261,15 @@ Local (build de producción + `next start`):
 - `POST /api/orders` sin sesión → 401.
 - Sign-in de Javier y Matías → 200.
 
-Producción: verificar después del deploy de este commit.
+Producción (https://hackaton-vmb.vercel.app, commit `5f51940`):
+
+- `GET /api/auth/get-session` → 200 `null`.
+- `GET /publicar` sin sesión → 307 a `/login`.
+- `POST /api/orders` sin sesión → 401 JSON.
+- Login de Javier con la contraseña temporal → 200.
+- `GET /publicar` con sesión → 200.
+- `POST /api/orders` con sesión → 201, `created_by = javierdicamillo@gmail.com`.
+- Sign-out → 200 `{"success":true}`.
 
 ---
 
