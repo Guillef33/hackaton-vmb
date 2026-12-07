@@ -119,6 +119,11 @@ src/proxy.ts                     Middleware de sesión
 Saldos por ubicación y estado, conteos cíclicos con causa raíz y series por
 unidad: [`docs/STOCK-CONTROL.md`](docs/STOCK-CONTROL.md).
 
+## Cadena de custodia
+
+Transferencias con escaneo, foto, firma, geocerca y responsables por traspaso:
+[`docs/CUSTODY.md`](docs/CUSTODY.md).
+
 ## Seguridad
 
 Headers, validación de entrada, rol de base de datos con privilegios mínimos,

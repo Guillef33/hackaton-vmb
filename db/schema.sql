@@ -781,3 +781,84 @@ create table if not exists stock_units (
 
 create index if not exists stock_units_item_idx on stock_units (item_id);
 create index if not exists stock_units_company_idx on stock_units (company_id);
+
+-- ---------------------------------------------------------------------------
+-- Cadena de custodia: transferencias con evidencia y responsables
+-- ---------------------------------------------------------------------------
+-- Una transferencia es el documento que une el movimiento físico con la
+-- responsabilidad. Arranca en 'draft', pasa a 'in_transit' al cargar con
+-- evidencia y termina en 'received' o 'disputed'. Los eventos son append-only
+-- y se encadenan por hash para que el registro sirva en un reclamo.
+
+create table if not exists custody_transfers (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id),
+  code text not null,
+  reference text,
+  order_id uuid references orders (id),
+  vehicle_id uuid references vehicles (id),
+  from_location_id uuid not null references locations (id),
+  to_location_id uuid not null references locations (id),
+  driver_name text not null,
+  driver_user_id text,
+  seal text,
+  status text not null default 'draft'
+    check (status in ('draft', 'in_transit', 'received', 'disputed')),
+  custodian_user_id text,
+  custodian_name text,
+  notes text,
+  created_by text,
+  created_at timestamptz not null default now(),
+  dispatched_at timestamptz,
+  received_at timestamptz,
+  dispute_reason text,
+  unique (company_id, code)
+);
+
+create index if not exists custody_transfers_company_idx
+  on custody_transfers (company_id, created_at desc);
+create index if not exists custody_transfers_status_idx
+  on custody_transfers (company_id, status);
+
+create table if not exists custody_lines (
+  id uuid primary key default gen_random_uuid(),
+  transfer_id uuid not null references custody_transfers (id) on delete cascade,
+  item_id uuid not null references items (id),
+  scan_code text not null,
+  qty numeric(12, 3) not null check (qty > 0),
+  loaded_qty numeric(12, 3),
+  received_qty numeric(12, 3),
+  variance numeric(12, 3),
+  created_at timestamptz not null default now(),
+  unique (transfer_id, scan_code)
+);
+
+create index if not exists custody_lines_transfer_idx
+  on custody_lines (transfer_id);
+
+create table if not exists custody_events (
+  id bigserial primary key,
+  company_id uuid not null references companies (id),
+  transfer_id uuid not null references custody_transfers (id) on delete cascade,
+  action text not null check (action in ('load', 'receive', 'dispute')),
+  actor_user_id text,
+  actor_name text,
+  actor_role text,
+  counterpart_name text,
+  lat numeric(9, 6),
+  lng numeric(9, 6),
+  accuracy_m numeric(8, 2),
+  distance_m numeric(10, 2),
+  geofence_ok boolean,
+  geofence_override_reason text,
+  photo_data_url text,
+  signature_data_url text,
+  scan_summary text,
+  notes text,
+  prev_hash text,
+  hash text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists custody_events_transfer_idx
+  on custody_events (transfer_id, id);

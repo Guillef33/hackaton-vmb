@@ -29,6 +29,11 @@ const guardedRoutes = [
     method: "GET",
     path: "/api/inventory/balances?companyId=00000000-0000-0000-0000-000000000000",
   },
+  { method: "POST", path: "/api/custody/transfers" },
+  {
+    method: "GET",
+    path: "/api/custody/transfers?companyId=00000000-0000-0000-0000-000000000000",
+  },
 ];
 
 let failures = 0;
@@ -92,6 +97,15 @@ async function main() {
     !controlBody.includes("Saldos por ubicación") &&
       !controlBody.includes("Conteos cíclicos"),
     String(control.status),
+  );
+
+  const custody = await fetch(`${base}/empresas/vmb/custodia`);
+  const custodyBody = await custody.text();
+  check(
+    "custodia sin sesión no expone datos",
+    !custodyBody.includes("Quién responde por cada bulto") &&
+      !custodyBody.includes("Cadena de custodia"),
+    String(custody.status),
   );
 
   if (failures > 0) {

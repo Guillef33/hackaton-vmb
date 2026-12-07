@@ -99,6 +99,12 @@ async function StockControlContent({
               ← Volver a la planta
             </Link>
             <Link
+              href={`/empresas/${company.slug}/custodia`}
+              className="rounded-md border border-black/[.12] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-600 transition-colors hover:bg-black/[.04] dark:border-white/[.18] dark:text-zinc-300 dark:hover:bg-white/[.06]"
+            >
+              Cadena de custodia
+            </Link>
+            <Link
               href={`/empresas/${company.slug}/mapa`}
               className="rounded-md border border-black/[.12] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-600 transition-colors hover:bg-black/[.04] dark:border-white/[.18] dark:text-zinc-300 dark:hover:bg-white/[.06]"
             >

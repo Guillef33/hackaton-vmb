@@ -15,6 +15,7 @@ Stack: Next.js 16 + Neon Postgres + Neon Auth, desplegado en Vercel Hobby.
 | `plan_image_url` solo `http(s)` + escape CSS | **Aplicada** |
 | Headers de seguridad + `X-Powered-By` apagado | **Aplicada** |
 | Regresión en `npm run smoke` | **Aplicada** |
+| APIs de custodia con sesión, membresía y evidencia | **Aplicada** |
 | Rol de base de datos `app_user` (sin DDL) | **Pendiente** (Neon + Vercel) |
 | RLS con claims por request | **Pendiente** (fase 2) |
 | Rate limiting compartido | **Pendiente** (necesita store) |

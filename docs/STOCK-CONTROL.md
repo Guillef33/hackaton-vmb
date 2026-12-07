@@ -137,32 +137,27 @@ movimiento del ledger contra la ubicación del ítem (o `SIN-UBIC`) y mantiene
 
 Lo que falta para cerrar el circuito físico, y que **no** está implementado:
 
-1. **`stock_transfers` con doble confirmación.** Hoy un movimiento entre
-   ubicaciones es inmediato. Falta el documento de transferencia que queda
-   `open` hasta que el destino escanea y firma. Mientras está `open`, ese stock
-   es "en tránsito" y también la cola de reclamos. Requiere:
-   - tabla `stock_transfers` (from/to, vehicle, driver, seal, status);
-   - escaneo en origen y en destino;
-   - geocerca con `vehicle_positions` + `sites` para confirmar llegada.
-
-2. **Custodia entre empresas.** `inventory_balances` tiene un solo `company_id`.
+1. **Custodia entre empresas.** `inventory_balances` tiene un solo `company_id`.
    Para "stock de A en el depósito de B" falta `owner_company_id` separado de
    la empresa dueña de la ubicación (custodio), y permisos de lectura para
    ambas partes.
 
-3. **Conciliación automática.** Job nocturno que compare ledger, saldos
+2. **Conciliación automática.** Job nocturno que compare ledger, saldos
    cacheados y ERP/CSV, y abra un caso por drift con dueño y antigüedad. Hoy el
    invariante se puede consultar, pero nadie lo corre solo.
 
-4. **Reserva y compromiso.** `reserved` existe como estado, pero todavía no hay
+3. **Reserva y compromiso.** `reserved` existe como estado, pero todavía no hay
    flujo que reserve stock al confirmar un pedido ni que lo libere al cancelar.
 
-5. **Historial de series.** `stock_units` guarda la última posición, no la
+4. **Historial de series.** `stock_units` guarda la última posición, no la
    trazabilidad completa. Falta un `unit_events` append-only.
 
-6. **Offline.** La app es web online. El escaneo en planta necesita cola local
+5. **Offline.** La app es web online. El escaneo en planta necesita cola local
    y sincronización idempotente (clave de operación) para no duplicar
    movimientos.
 
-7. **RLS en las tablas nuevas.** Igual que el resto: hoy la autorización vive
+6. **RLS en las tablas nuevas.** Igual que el resto: hoy la autorización vive
    en el servidor. Ver `SECURITY.md`.
+
+La transferencia con doble confirmación, escaneo, foto, firma y geocerca ya
+está implementada en [`CUSTODY.md`](CUSTODY.md).
