@@ -4,6 +4,10 @@ Documento de análisis para el equipo y sus agentes. Responde: **qué solución 
 stock conviene para una operación como Vaca Muerta, qué tan desafiante es cada
 tecnología y en qué orden conviene adoptarlas.**
 
+> **Implementado:** saldos por ubicación/estado, conteos con causa raíz y
+> series están en [`STOCK-CONTROL.md`](STOCK-CONTROL.md). Este documento queda
+> como el análisis de etapas y tecnologías.
+
 > Los centros de JD.com, Cainiao o las plantas automotrices chinas operan con
 > volumen, densidad y capital que no son los de esta operación. No hay que copiar
 > el stack completo: hay que copiar el principio —**cadena de custodia + ledger de

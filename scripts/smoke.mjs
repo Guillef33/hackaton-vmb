@@ -23,6 +23,12 @@ const guardedRoutes = [
   { method: "POST", path: "/api/inventory/movements" },
   { method: "POST", path: "/api/vehicles/00000000-0000-0000-0000-000000000000/position" },
   { method: "POST", path: "/api/shipments" },
+  { method: "POST", path: "/api/inventory/transfers" },
+  { method: "POST", path: "/api/inventory/counts" },
+  {
+    method: "GET",
+    path: "/api/inventory/balances?companyId=00000000-0000-0000-0000-000000000000",
+  },
 ];
 
 let failures = 0;
@@ -61,10 +67,11 @@ async function main() {
   }
 
   for (const route of guardedRoutes) {
+    const hasBody = route.method !== "GET" && route.method !== "HEAD";
     const response = await fetch(`${base}${route.path}`, {
       method: route.method,
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
+      headers: hasBody ? { "Content-Type": "application/json" } : undefined,
+      body: hasBody ? "{}" : undefined,
     });
     check(
       `${route.method} ${route.path} sin sesión → 401`,
@@ -75,6 +82,17 @@ async function main() {
 
   const badUuid = await fetch(`${base}/api/vehicles/not-a-uuid/position`);
   check("uuid inválido → 400", badUuid.status === 400, String(badUuid.status));
+
+  // Con PPR la página responde 200 con el shell y redirige en la parte
+  // dinámica, así que lo que importa es que no filtre datos.
+  const control = await fetch(`${base}/empresas/vmb/inventario/control`);
+  const controlBody = await control.text();
+  check(
+    "control de stock sin sesión no expone datos",
+    !controlBody.includes("Saldos por ubicación") &&
+      !controlBody.includes("Conteos cíclicos"),
+    String(control.status),
+  );
 
   if (failures > 0) {
     console.error(`\n${failures} checks fallaron.`);

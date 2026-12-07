@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCompanyBySlug } from "@/lib/companies";
 import { getInventoryData } from "@/lib/inventory";
@@ -60,6 +61,14 @@ async function CompanyInventoryContent({
             Recorré la planta, seleccioná depósitos, estanterías y máquinas, y
             consultá o movés el stock de {company.name}.
           </p>
+          <div className="pt-1">
+            <Link
+              href={`/empresas/${company.slug}/inventario/control`}
+              className="inline-flex rounded-md border border-black/[.12] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-600 transition-colors hover:bg-black/[.04] dark:border-white/[.18] dark:text-zinc-300 dark:hover:bg-white/[.06]"
+            >
+              Control de stock: saldos, conteos y series →
+            </Link>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

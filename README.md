@@ -114,6 +114,11 @@ src/proxy.ts                     Middleware de sesión
    ociosas antes de suspender la función.
 5. Las migraciones se corren localmente con `npm run db:migrate`, no en el build.
 
+## Control de stock
+
+Saldos por ubicación y estado, conteos cíclicos con causa raíz y series por
+unidad: [`docs/STOCK-CONTROL.md`](docs/STOCK-CONTROL.md).
+
 ## Seguridad
 
 Headers, validación de entrada, rol de base de datos con privilegios mínimos,

@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth/server";
-import { sql } from "@/lib/db";
+import { pool, sql } from "@/lib/db";
 import { canEditCompany } from "@/lib/members";
+import { moveStockTx } from "@/lib/stock-control";
 
 export async function POST(request: Request) {
   const { data: session } = await auth.getSession();
@@ -73,11 +74,17 @@ export async function POST(request: Request) {
     }
   }
 
+  const client = await pool.connect();
+
   try {
-    const { rows } = await sql(
+    await client.query("begin");
+
+    // El ítem nace con stock 0: la cantidad inicial entra como saldo de
+    // apertura en el ledger, igual que cualquier otra entrada.
+    const { rows } = await client.query(
       `insert into items
          (company_id, sku, name, category, description, unit, stock, min_stock, location_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       values ($1, $2, $3, $4, $5, $6, 0, $7, $8)
        returning id, sku, name, category, description, unit,
                  stock::float8 as stock, min_stock::float8 as min_stock,
                  location_id`,
@@ -90,18 +97,50 @@ export async function POST(request: Request) {
           ? value.description.trim()
           : null,
         unit,
-        stock,
         minStock,
         locationId,
       ],
     );
 
+    if (stock > 0) {
+      const opening = await client.query<{ id: string }>(
+        `select coalesce(
+           $1::uuid,
+           (select id from locations where company_id = $2 and code = 'SIN-UBIC')
+         ) as id`,
+        [locationId, companyId],
+      );
+
+      const openingLocation = opening.rows[0]?.id;
+
+      if (!openingLocation) {
+        throw new Error("No location available for opening balance");
+      }
+
+      await moveStockTx(client, {
+        companyId,
+        itemId: rows[0].id,
+        qty: stock,
+        from: null,
+        to: { locationId: openingLocation, status: "available" },
+        reason: "apertura",
+        refType: "opening",
+        createdBy: session.user.email,
+      });
+
+      rows[0].stock = stock;
+    }
+
+    await client.query("commit");
     return Response.json({ item: rows[0] }, { status: 201 });
   } catch (error) {
+    await client.query("rollback");
     const message = error instanceof Error ? error.message : "";
     if (message.includes("duplicate key")) {
       return Response.json({ error: "Ya existe un producto con ese SKU" }, { status: 409 });
     }
     throw error;
+  } finally {
+    client.release();
   }
 }

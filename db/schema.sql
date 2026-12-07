@@ -654,3 +654,130 @@ from vehicles v
 cross join generate_series(0, 5) as g
 where v.plate = 'AND-201'
   and not exists (select 1 from vehicle_positions p where p.vehicle_id = v.id);
+
+-- ---------------------------------------------------------------------------
+-- Control de stock: saldos por ubicación, ledger, conteos y series
+-- ---------------------------------------------------------------------------
+-- Reemplaza el modelo "items.stock es la verdad" por un ledger de doble
+-- entrada. items.stock queda como caché del total y se mantiene desde
+-- moveStock(); la verdad son los saldos por ubicación y estado.
+
+-- Ubicación de respaldo para ítems sin ubicación asignada.
+insert into locations (company_id, code, name, kind, sector)
+select c.id, 'SIN-UBIC', 'Sin ubicación asignada', 'area', 'recepcion'
+from companies c
+where not exists (
+  select 1 from locations l
+  where l.company_id = c.id and l.code = 'SIN-UBIC'
+);
+
+create table if not exists inventory_balances (
+  company_id uuid not null references companies (id),
+  item_id uuid not null references items (id) on delete cascade,
+  location_id uuid not null references locations (id),
+  -- available: disponible para usar
+  -- reserved: comprometido con un pedido
+  -- in_transit: en un camión, todavía no recibido
+  -- in_custody: en poder de otra empresa
+  -- blocked: cuarentena / dañado / no vendible
+  status text not null default 'available'
+    check (status in ('available', 'reserved', 'in_transit', 'in_custody', 'blocked')),
+  qty numeric(12, 3) not null default 0 check (qty >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (company_id, item_id, location_id, status)
+);
+
+create index if not exists inventory_balances_location_idx
+  on inventory_balances (company_id, location_id);
+
+create table if not exists inventory_ledger (
+  id bigserial primary key,
+  company_id uuid not null references companies (id),
+  item_id uuid not null references items (id) on delete cascade,
+  qty numeric(12, 3) not null check (qty > 0),
+  from_location_id uuid references locations (id),
+  from_status text,
+  to_location_id uuid references locations (id),
+  to_status text,
+  reason text,
+  -- manual | movement | transfer | count | unit
+  ref_type text,
+  ref_id text,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists inventory_ledger_company_time_idx
+  on inventory_ledger (company_id, created_at desc);
+create index if not exists inventory_ledger_item_idx
+  on inventory_ledger (item_id, created_at desc);
+
+-- Backfill: el stock actual de cada ítem pasa a un saldo 'available' en su
+-- ubicación (o en SIN-UBIC). Idempotente: no pisa saldos ya existentes.
+insert into inventory_balances (company_id, item_id, location_id, status, qty)
+select i.company_id,
+       i.id,
+       coalesce(i.location_id, l.id),
+       'available',
+       i.stock
+from items i
+join locations l
+  on l.company_id = i.company_id and l.code = 'SIN-UBIC'
+where i.stock > 0
+on conflict (company_id, item_id, location_id, status) do nothing;
+
+create table if not exists count_sessions (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id),
+  status text not null default 'open' check (status in ('open', 'closed')),
+  location_id uuid references locations (id),
+  started_by text,
+  started_at timestamptz not null default now(),
+  closed_at timestamptz,
+  notes text
+);
+
+create index if not exists count_sessions_company_idx
+  on count_sessions (company_id, started_at desc);
+
+create table if not exists count_lines (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references count_sessions (id) on delete cascade,
+  item_id uuid not null references items (id),
+  location_id uuid not null references locations (id),
+  expected_qty numeric(12, 3) not null default 0,
+  counted_qty numeric(12, 3) check (counted_qty >= 0),
+  variance numeric(12, 3),
+  reason text check (reason in (
+    'recepcion',
+    'picking',
+    'dano',
+    'robo',
+    'transferencia_no_registrada',
+    'unidad_de_medida',
+    'otro'
+  )),
+  created_at timestamptz not null default now(),
+  unique (session_id, item_id, location_id)
+);
+
+create index if not exists count_lines_session_idx
+  on count_lines (session_id);
+
+create table if not exists stock_units (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id),
+  item_id uuid not null references items (id) on delete cascade,
+  serial text not null,
+  location_id uuid references locations (id),
+  -- in_stock | in_transit | consumed | lost | maintenance
+  status text not null default 'in_stock'
+    check (status in ('in_stock', 'in_transit', 'consumed', 'lost', 'maintenance')),
+  notes text,
+  last_seen_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (company_id, item_id, serial)
+);
+
+create index if not exists stock_units_item_idx on stock_units (item_id);
+create index if not exists stock_units_company_idx on stock_units (company_id);

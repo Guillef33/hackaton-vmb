@@ -3,6 +3,27 @@
 Estado de la superficie de ataque y qué falta configurar fuera del código.
 Stack: Next.js 16 + Neon Postgres + Neon Auth, desplegado en Vercel Hobby.
 
+## Estado
+
+Última revisión: commit `c4156e0`.
+
+| Medida | Estado |
+| --- | --- |
+| Escritura anónima en `POST /api/shipments` | **Aplicada** |
+| Validación de UUID en todos los `[id]` | **Aplicada** |
+| `/api/health` sin datos de infraestructura | **Aplicada** |
+| `plan_image_url` solo `http(s)` + escape CSS | **Aplicada** |
+| Headers de seguridad + `X-Powered-By` apagado | **Aplicada** |
+| Regresión en `npm run smoke` | **Aplicada** |
+| Rol de base de datos `app_user` (sin DDL) | **Pendiente** (Neon + Vercel) |
+| RLS con claims por request | **Pendiente** (fase 2) |
+| Rate limiting compartido | **Pendiente** (necesita store) |
+| Standard Protection + preview en rama Neon | **Pendiente** (consola Vercel) |
+| Lectura pública de inventario/GPS | **Decisión de demo**, revisar con datos reales |
+
+Los pendientes no se aplicaron porque requieren credenciales o cambian la
+conexión y pueden dejar la app caída si se hacen sin coordinar el deploy.
+
 ## Modelo de amenaza
 
 La app **no** procesa pagos, créditos, archivos subidos, videos, miniaturas ni

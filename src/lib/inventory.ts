@@ -1,5 +1,6 @@
 import { io } from "next/cache";
 import { pool, sql } from "@/lib/db";
+import { moveStockTx } from "@/lib/stock-control";
 
 export type InventoryStatus = "ok" | "low" | "out";
 
@@ -174,11 +175,20 @@ export async function applyStockMovement(
   try {
     await client.query("begin");
 
+    // El stock deja de ser un número mutable: cada entrada/salida se aplica
+    // como un movimiento del ledger sobre un saldo 'available'.
     const itemResult = await client.query<{
-      stock: string;
       company_id: string;
+      location_id: string | null;
     }>(
-      "select stock, company_id from items where id = $1 for update",
+      `select i.company_id,
+              coalesce(
+                i.location_id,
+                (select l.id from locations l
+                  where l.company_id = i.company_id and l.code = 'SIN-UBIC')
+              ) as location_id
+         from items i
+        where i.id = $1`,
       [input.itemId],
     );
 
@@ -186,42 +196,57 @@ export async function applyStockMovement(
       throw new InventoryError("Item not found", 404);
     }
 
-    const delta = input.type === "in" ? input.qty : -input.qty;
+    const { company_id, location_id } = itemResult.rows[0];
 
-    const updated = await client.query<InventoryItem>(
-      `update items
-          set stock = stock + $2
-        where id = $1 and stock + $2 >= 0
-        returning id, sku, name, category, description, unit,
-                  stock::float8 as stock, min_stock::float8 as min_stock,
-                  case
-                    when stock <= 0 then 'out'
-                    when stock < min_stock then 'low'
-                    else 'ok'
-                  end as status,
-                  location_id,
-                  (select code from locations where id = items.location_id) as location_code,
-                  (select name from locations where id = items.location_id) as location_name,
-                  (select sector from locations where id = items.location_id) as sector`,
-      [input.itemId, delta],
-    );
-
-    if (updated.rowCount === 0) {
-      throw new InventoryError("Stock insuficiente para la salida", 409);
+    if (!location_id) {
+      throw new InventoryError(
+        "El producto no tiene ubicación y la empresa no tiene la ubicación SIN-UBIC",
+        409,
+      );
     }
 
+    const location = { locationId: location_id, status: "available" as const };
+
+    await moveStockTx(client, {
+      companyId: company_id,
+      itemId: input.itemId,
+      qty: input.qty,
+      from: input.type === "out" ? location : null,
+      to: input.type === "in" ? location : null,
+      reason: input.reason ?? null,
+      refType: "movement",
+      createdBy: input.createdBy,
+    });
+
+    // Log legado que alimenta la lista de "últimos movimientos".
     await client.query(
       `insert into stock_movements
          (company_id, item_id, qty, movement_type, reason, created_by)
        values ($1, $2, $3, $4, $5, $6)`,
       [
-        itemResult.rows[0].company_id,
+        company_id,
         input.itemId,
         input.qty,
         input.type,
         input.reason ?? null,
         input.createdBy,
       ],
+    );
+
+    const updated = await client.query<InventoryItem>(
+      `select id, sku, name, category, description, unit,
+              stock::float8 as stock, min_stock::float8 as min_stock,
+              case
+                when stock <= 0 then 'out'
+                when stock < min_stock then 'low'
+                else 'ok'
+              end as status,
+              location_id,
+              (select code from locations where id = items.location_id) as location_code,
+              (select name from locations where id = items.location_id) as location_name,
+              (select sector from locations where id = items.location_id) as sector
+         from items where id = $1`,
+      [input.itemId],
     );
 
     await client.query("commit");
