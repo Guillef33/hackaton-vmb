@@ -18,6 +18,8 @@ export default function AuthNav() {
         Empresas
       </Link>
 
+      <Link href="/mapa/territorio" className="font-medium hover:opacity-70">Mapa</Link>
+
       {isPending ? (
         <span className="text-zinc-400">...</span>
       ) : user ? (

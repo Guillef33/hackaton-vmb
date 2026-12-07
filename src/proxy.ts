@@ -6,6 +6,7 @@ export default auth.middleware({
     "/",
     "/login",
     "/mapa",
+    "/mapa/territorio",
     "/inventario",
     "/empresas",
     "/cuenta",

@@ -8,6 +8,8 @@ Base del proyecto **multiempresa**: **Next.js 16 (App Router)** + **Neon Postgre
 
 El detalle del modelo de datos, los desafíos y las convenciones está en [`docs/HANDOFF.md`](docs/HANDOFF.md). La propuesta de monitoreo de stock por etapas está en [`docs/STOCK-MONITORING.md`](docs/STOCK-MONITORING.md).
 
+El [visor territorial](docs/MAPAS.md) se abre en `/mapa/territorio` y desde el mapa de cada empresa.
+
 ## Requisitos
 
 - Node.js 22+

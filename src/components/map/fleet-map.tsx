@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import TerritoryToolbar from "./territory-toolbar";
+import { addTerritoryLayer, views, type LayerId, type LoadState, type ViewId } from "./territorial-layers";
+import "./territory.css";
 import type { MapSite, MapVehicle } from "@/lib/map";
 
 const KIND_COLOR: Record<MapSite["kind"], string> = {
@@ -50,6 +53,7 @@ export default function FleetMap({
   vehicles,
   editing,
   trail,
+  territorial = false,
   onSelect,
   onMoveSite,
   onMoveVehicle,
@@ -58,14 +62,19 @@ export default function FleetMap({
   vehicles: MapVehicle[];
   editing: boolean;
   trail?: Array<[number, number]>;
-  onSelect: (value: { type: "site" | "vehicle"; id: string }) => void;
-  onMoveSite: (id: string, lat: number, lng: number) => void;
-  onMoveVehicle: (id: string, lat: number, lng: number) => void;
+  territorial?: boolean;
+  onSelect?: (value: { type: "site" | "vehicle"; id: string }) => void;
+  onMoveSite?: (id: string, lat: number, lng: number) => void;
+  onMoveVehicle?: (id: string, lat: number, lng: number) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const didFitRef = useRef(false);
+  const [view, setView] = useState<ViewId>(territorial ? "region" : "operacion");
+  const [enabled, setEnabled] = useState<LayerId[]>(views[view].layers);
+  const [states, setStates] = useState<Partial<Record<LayerId, LoadState>>>({});
+  const overlays = useRef(new Map<LayerId, () => void>());
   const handlersRef = useRef({ onSelect, onMoveSite, onMoveVehicle });
 
   useEffect(() => {
@@ -82,6 +91,7 @@ export default function FleetMap({
     const map = L.map(container, {
       center,
       zoom: 8,
+      preferCanvas: true,
       scrollWheelZoom: true,
       zoomControl: true,
     });
@@ -93,7 +103,15 @@ export default function FleetMap({
     }).addTo(map);
 
     const layer = L.layerGroup().addTo(map);
+    const trailPane = map.createPane("fleet-trails");
+    trailPane.style.zIndex = "410";
+    trailPane.style.pointerEvents = "none";
 
+    if (territorial && views.region.bounds) {
+      map.fitBounds(views.region.bounds, { padding: [20, 20] });
+    }
+    const activeOverlays = overlays.current;
+    L.control.scale({ imperial: false }).addTo(map);
     mapRef.current = map;
     layerRef.current = layer;
     didFitRef.current = false;
@@ -103,6 +121,8 @@ export default function FleetMap({
 
     return () => {
       window.clearTimeout(timer);
+      for (const dispose of activeOverlays.values()) dispose();
+      activeOverlays.clear();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
@@ -125,11 +145,11 @@ export default function FleetMap({
       });
 
       marker.on("click", () =>
-        handlersRef.current.onSelect({ type: "site", id: site.id }),
+        handlersRef.current.onSelect?.({ type: "site", id: site.id }),
       );
       marker.on("dragend", () => {
         const position = marker.getLatLng();
-        handlersRef.current.onMoveSite(site.id, position.lat, position.lng);
+        handlersRef.current.onMoveSite?.(site.id, position.lat, position.lng);
       });
 
       marker.bindPopup(
@@ -148,11 +168,11 @@ export default function FleetMap({
       });
 
       marker.on("click", () =>
-        handlersRef.current.onSelect({ type: "vehicle", id: vehicle.id }),
+        handlersRef.current.onSelect?.({ type: "vehicle", id: vehicle.id }),
       );
       marker.on("dragend", () => {
         const position = marker.getLatLng();
-        handlersRef.current.onMoveVehicle(vehicle.id, position.lat, position.lng);
+        handlersRef.current.onMoveVehicle?.(vehicle.id, position.lat, position.lng);
       });
 
       marker.bindPopup(
@@ -166,6 +186,8 @@ export default function FleetMap({
 
     if (trail && trail.length > 1) {
       L.polyline(trail, {
+        pane: "fleet-trails",
+        interactive: false,
         color: "#f97316",
         weight: 4,
         opacity: 0.8,
@@ -194,9 +216,48 @@ export default function FleetMap({
     }
   }, [sites, vehicles, editing, trail]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    for (const [id, dispose] of overlays.current) {
+      if (!enabled.includes(id)) {
+        dispose();
+        overlays.current.delete(id);
+      }
+    }
+    for (const id of enabled) {
+      if (overlays.current.has(id)) continue;
+      const dispose = addTerritoryLayer(map, id, (state) => {
+        setStates((previous) => ({ ...previous, [id]: state }));
+      });
+      overlays.current.set(id, dispose);
+    }
+  }, [enabled]);
+
+  function chooseView(id: ViewId) {
+    const map = mapRef.current;
+    if (!map) return;
+    setView(id);
+    setEnabled(views[id].layers);
+    const bounds = views[id].bounds;
+    if (bounds) {
+      map.fitBounds(bounds, { padding: [18, 18] });
+    } else {
+      const points: L.LatLngTuple[] = sites.map((site) => [site.lat, site.lng]);
+      for (const vehicle of vehicles) {
+        if (vehicle.lat !== null && vehicle.lng !== null) points.push([vehicle.lat, vehicle.lng]);
+      }
+      if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 11 });
+      else map.setView([-38.5, -69], 8);
+    }
+  }
+
   return (
-    <div className="h-full w-full overflow-hidden rounded-xl border border-black/[.08] dark:border-white/[.12]">
-      <div ref={containerRef} className="h-full w-full" />
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-black/[.08] dark:border-white/[.12]">
+      <TerritoryToolbar current={view} enabled={enabled} states={states} company={!territorial}
+        onView={chooseView} onToggle={(id) => setEnabled((ids) =>
+          ids.includes(id) ? ids.filter((current) => current !== id) : [...ids, id])} />
+      <div ref={containerRef} aria-label="Mapa interactivo" className="relative isolate min-h-0 w-full flex-1" />
     </div>
   );
 }
