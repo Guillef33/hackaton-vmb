@@ -63,6 +63,8 @@ owner; los miembros se agregan por email desde el resumen de la empresa.
 | `/empresas/[slug]/inventario` | Público | Planta 3D + plano 2D + inventario de esa empresa. |
 | `/empresas/[slug]/inventario/control` | Sesión + membresía | Saldos, conteos y series. |
 | `/empresas/[slug]/custodia` | Sesión + membresía | Transferencias y cadena de custodia. |
+| `/empresas/[slug]/cumplimiento` | Sesión + membresía | Legajo documental, requisitos, gate de despacho y remitos. |
+| `/empresas/[slug]/remitos/[id]` | Sesión + membresía | Remito digital imprimible con QR y CAI. |
 | `/empresas/[slug]/mapa` | Público | Sitios, camiones y recorridos; editable con sesión. |
 | `/empresas/[slug]/publicar` | Sesión + operador | Publicar pedidos de esa empresa. |
 | `/admin` | Admin de plataforma | Usuarios, empresas, roles y contraseñas. |
@@ -71,13 +73,20 @@ owner; los miembros se agregan por email desde el resumen de la empresa.
 | `/publicar` | Público | Redirect a `/empresas/3d/publicar`. |
 | `POST /api/orders` | Requiere sesión | Crea un pedido. |
 | `GET /api/health` | Público | Healthcheck de Postgres. |
-| `GET /api/inventory?companyId=...` | Público | Inventario de una empresa. |
-| `GET/POST /api/inventory/movements` | GET público / POST con sesión | Historial y movimientos de stock. |
+| `GET /api/inventory?companyId=...` | Sesión + membresía | Inventario de una empresa. |
+| `GET/POST /api/inventory/movements` | Sesión + membresía / POST con sesión | Historial y movimientos de stock. |
+| `GET/POST /api/compliance/documents` | Sesión + membresía | Listar o cargar documentos del legajo. |
+| `PATCH/DELETE /api/compliance/documents/[id]` | Sesión + operador | Verificar o eliminar un documento. |
+| `GET/POST /api/compliance/requirements` | Sesión + membresía / operador | Listar o crear requisitos. |
+| `GET/POST /api/compliance/gate` | Sesión + membresía | Evaluar despacho y ver últimos controles. |
+| `GET/POST /api/remitos` | Sesión + membresía / operador | Listar o emitir remitos contra un rango de CAI. |
+| `GET /api/remitos/[id]` | Sesión + membresía | Detalle de un remito. |
+| `GET /api/files/[id]?companyId=...` | Sesión + membresía | Descargar evidencia documental. |
 | `POST /api/items` | Sesión + operador | Crear producto (SKU, categoría, stock, ubicación). |
 | `PATCH/DELETE /api/items/[id]` | Sesión + operador | Editar o borrar producto. |
 | `POST/PATCH/DELETE /api/sites`, `/api/vehicles` | Sesión + operador | Editar/borrar sitios y camiones. |
 | `POST /api/vehicles/[id]/position` | Sesión + operador | Ingesta GPS (actualiza posición e histórico). |
-| `GET /api/vehicles/[id]/position` | Público | Histórico de posiciones. |
+| `GET /api/vehicles/[id]/position` | Sesión + membresía | Histórico de posiciones. |
 | `POST/PATCH /api/companies` | Admin de plataforma | Crear o configurar empresas. |
 | `GET /api/admin/overview` | Admin de plataforma | Usuarios y empresas. |
 | `POST/PATCH/DELETE /api/admin/*` | Admin de plataforma | CRUD de usuarios y empresas. |
@@ -93,6 +102,9 @@ src/lib/db.ts                    Pool de pg + attachDatabasePool (Vercel)
 src/lib/companies.ts             Empresas, métricas y creación con planta base
 src/lib/orders.ts                Acceso a pedidos y sitios
 src/lib/inventory.ts             Inventario, ubicaciones y movimientos (por empresa)
+src/lib/compliance.ts            Legajo, requisitos, gate y remitos
+src/lib/storage.ts               Evidencia documental (driver Postgres; S3/R2 pendiente)
+src/lib/tenant.ts                Transacción con `app.company_id` para RLS
 src/lib/map.ts                   Sitios y camiones para el mapa
 src/lib/auth/server.ts           createNeonAuth (servidor)
 src/lib/auth/client.ts           createAuthClient (browser)
