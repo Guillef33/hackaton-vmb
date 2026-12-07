@@ -25,6 +25,9 @@ export default auth.middleware({
     "/api/companies",
     "/api/members",
     "/api/items",
+    "/api/compliance",
+    "/api/remitos",
+    "/api/files",
     // Las APIs validan la sesión en el handler para devolver 401 JSON
     // en vez de un redirect a /login.
     "/api/orders",

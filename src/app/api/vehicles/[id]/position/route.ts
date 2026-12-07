@@ -1,16 +1,35 @@
 import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
-import { canEditCompany } from "@/lib/members";
+import { canEditCompany, getMembership } from "@/lib/members";
 import { isUuid } from "@/lib/validation";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { id } = await params;
   if (!isUuid(id)) {
     return Response.json({ error: "Identificador inválido" }, { status: 400 });
   }
+
+  const vehicle = await sql<{ company_id: string }>(
+    "select company_id from vehicles where id = $1",
+    [id],
+  );
+  if (vehicle.rows[0] === undefined) {
+    return Response.json({ error: "Vehículo no encontrado" }, { status: 404 });
+  }
+
+  const role = await getMembership(vehicle.rows[0].company_id, session.user.id);
+  if (role === null) {
+    return Response.json({ error: "Sin acceso" }, { status: 403 });
+  }
+
   const limit = Math.min(
     Math.max(Number(new URL(request.url).searchParams.get("limit") ?? 50), 1),
     500,

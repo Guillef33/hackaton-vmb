@@ -1,18 +1,26 @@
 import { auth } from "@/lib/auth/server";
+import { getMembership } from "@/lib/members";
 import {
   applyStockMovement,
   InventoryError,
   listRecentMovements,
 } from "@/lib/inventory";
+import { isUuid } from "@/lib/validation";
 
 export async function GET(request: Request) {
-  const companyId = new URL(request.url).searchParams.get("companyId");
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-  if (!companyId) {
-    return Response.json(
-      { error: "`companyId` query param is required" },
-      { status: 400 },
-    );
+  const companyId = new URL(request.url).searchParams.get("companyId");
+  if (!isUuid(companyId)) {
+    return Response.json({ error: "`companyId` inválido" }, { status: 400 });
+  }
+
+  const role = await getMembership(companyId, session.user.id);
+  if (role === null) {
+    return Response.json({ error: "Sin acceso" }, { status: 403 });
   }
 
   const movements = await listRecentMovements(companyId, 30);

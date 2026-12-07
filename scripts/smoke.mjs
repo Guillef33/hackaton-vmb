@@ -29,6 +29,46 @@ const guardedRoutes = [
     method: "GET",
     path: "/api/inventory/balances?companyId=00000000-0000-0000-0000-000000000000",
   },
+  {
+    method: "GET",
+    path: "/api/inventory?companyId=00000000-0000-0000-0000-000000000000",
+  },
+  {
+    method: "GET",
+    path: "/api/inventory/movements?companyId=00000000-0000-0000-0000-000000000000",
+  },
+  {
+    method: "GET",
+    path: "/api/vehicles/00000000-0000-0000-0000-000000000000/position",
+  },
+  {
+    method: "GET",
+    path: "/api/compliance/documents?companyId=00000000-0000-0000-0000-000000000000",
+  },
+  {
+    method: "POST",
+    path: "/api/compliance/documents",
+  },
+  {
+    method: "GET",
+    path: "/api/compliance/requirements?companyId=00000000-0000-0000-0000-000000000000",
+  },
+  {
+    method: "POST",
+    path: "/api/compliance/gate",
+  },
+  {
+    method: "GET",
+    path: "/api/remitos?companyId=00000000-0000-0000-0000-000000000000",
+  },
+  {
+    method: "POST",
+    path: "/api/remitos",
+  },
+  {
+    method: "GET",
+    path: "/api/files/00000000-0000-0000-0000-000000000000?companyId=00000000-0000-0000-0000-000000000000",
+  },
   { method: "POST", path: "/api/custody/transfers" },
   {
     method: "GET",
@@ -89,7 +129,11 @@ async function main() {
   }
 
   const badUuid = await fetch(`${base}/api/vehicles/not-a-uuid/position`);
-  check("uuid inválido → 400", badUuid.status === 400, String(badUuid.status));
+  check(
+    "uuid inválido sin sesión → 400/401",
+    badUuid.status === 400 || badUuid.status === 401,
+    String(badUuid.status),
+  );
 
   // Con PPR la página responde 200 con el shell y redirige en la parte
   // dinámica, así que lo que importa es que no filtre datos.
