@@ -77,7 +77,8 @@ como `owner` sin necesidad de ser miembro (`getMembership` en
 `src/lib/members.ts`).
 
 - Panel: `/admin` (solo administradores).
-- Bootstrap: `db/schema.sql` promueve `guillef33@gmail.com` si la cuenta existe.
+- Bootstrap: `db/schema.sql` promueve las cuentas del equipo
+  (`guillef33@`, `javierdicamillo@` y `matiasoseroff@`) si existen.
 - Para promover otra cuenta: `/admin` → rol "Administrador".
 - Guardas: no se puede eliminar ni bloquear el propio usuario, y siempre debe
   quedar al menos un administrador.

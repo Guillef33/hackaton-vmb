@@ -907,5 +907,9 @@ update companies
 -- una sola vez, si existe.
 update neon_auth."user"
    set role = 'admin'
- where email = 'guillef33@gmail.com'
+ where email in (
+         'guillef33@gmail.com',
+         'javierdicamillo@gmail.com',
+         'matiasoseroff@gmail.com'
+       )
    and role is distinct from 'admin';
