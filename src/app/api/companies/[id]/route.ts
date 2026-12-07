@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import type { QueryParam } from "@/lib/db";
 import { canAdminCompany } from "@/lib/members";
-import { isHttpUrl, isUuid } from "@/lib/validation";
+import { isSafeImageSource, isUuid } from "@/lib/validation";
 
 const DISTRIBUTION_MODES = ["own", "external", "hybrid"] as const;
 
@@ -73,9 +73,9 @@ export async function PATCH(
     if (key === "plan_image_url" && value[key] !== null) {
       const candidate =
         typeof value[key] === "string" ? value[key].trim() : "";
-      if (candidate !== "" && !isHttpUrl(candidate)) {
+      if (candidate !== "" && !isSafeImageSource(candidate)) {
         return Response.json(
-          { error: "`plan_image_url` must be an absolute http(s) URL or null" },
+          { error: "`plan_image_url` must be an http(s) URL or a raster image data URL" },
           { status: 400 },
         );
       }
