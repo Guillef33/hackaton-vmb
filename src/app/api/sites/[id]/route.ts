@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { canEditCompany } from "@/lib/members";
+import { isUuid } from "@/lib/validation";
 
 const SITE_KINDS = ["base", "yacimiento", "planta", "deposito"] as const;
 
@@ -14,6 +15,9 @@ export async function PATCH(
   }
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return Response.json({ error: "Identificador inválido" }, { status: 400 });
+  }
   const body = await request.json().catch(() => null);
 
   if (typeof body !== "object" || body === null) {
@@ -83,6 +87,9 @@ export async function DELETE(
   }
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return Response.json({ error: "Identificador inválido" }, { status: 400 });
+  }
   const current = await sql<{ company_id: string }>(
     "select company_id from sites where id = $1",
     [id],

@@ -171,18 +171,19 @@ reservados para conectar carga/descarga de camiones (pendiente).
   - `src/lib/auth/client.ts` → `createAuthClient()`.
   - `src/app/api/auth/[...path]/route.ts` → proxy.
   - `src/proxy.ts` → middleware.
-- Público: `/`, `/login`, `/empresas`, `/api/health`, `/api/auth/*`,
+- Público: `/`, `/login`, `/empresas`, `GET /api/health`, `/api/auth/*`,
   `/api/inventory`, `/api/inventory/movements`, `/api/orders`, `/api/sites`,
   `/api/vehicles`, `/api/companies`, `/api/items`, `/api/shipments`.
   Las APIs públicas en middleware validan sesión en el handler para devolver
-  **401 JSON** (no redirect).
+  **401 JSON** (no redirect). `POST /api/shipments` ya exige sesión.
 - `src/proxy.ts` debe estar dentro de `src/` (en la raíz Next no lo tomaba).
 - El matcher excluye archivos con punto (`.*\\..*`) para servir el SVG del plano.
 - Login soporta `?next=/ruta` y vuelve ahí después de autenticar.
 - Usuarios existentes (sin contraseñas acá): `guillef33@gmail.com`,
   `javierdicamillo@gmail.com`, `matiasoseroff@gmail.com`.
-- **Seguridad pendiente:** no hay membresías/roles; cualquier usuario logueado
-  puede editar cualquier empresa, sitio o vehículo.
+- **Seguridad:** ver [`SECURITY.md`](SECURITY.md). Membresías/roles ya existen y
+  se validan en las APIs de escritura; quedan pendientes el rol de base de datos
+  con privilegios mínimos, RLS con claims por request y rate limiting.
 
 ---
 

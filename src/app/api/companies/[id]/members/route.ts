@@ -8,6 +8,7 @@ import {
   MemberError,
   type CompanyRole,
 } from "@/lib/members";
+import { isUuid } from "@/lib/validation";
 
 export async function GET(
   _request: Request,
@@ -19,6 +20,9 @@ export async function GET(
   }
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return Response.json({ error: "Identificador inválido" }, { status: 400 });
+  }
   const role = await getMembership(id, session.user.id);
 
   if (role === null) {
@@ -43,6 +47,9 @@ export async function POST(
   }
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return Response.json({ error: "Identificador inválido" }, { status: 400 });
+  }
 
   if (!(await canAdminCompany(id, session.user.id))) {
     return Response.json({ error: "Sin permiso" }, { status: 403 });

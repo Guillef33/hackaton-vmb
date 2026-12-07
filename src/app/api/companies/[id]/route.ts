@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import type { QueryParam } from "@/lib/db";
 import { canAdminCompany } from "@/lib/members";
+import { isHttpUrl, isUuid } from "@/lib/validation";
 
 const DISTRIBUTION_MODES = ["own", "external", "hybrid"] as const;
 
@@ -25,6 +26,9 @@ export async function PATCH(
   }
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return Response.json({ error: "Identificador inválido" }, { status: 400 });
+  }
 
   if (!(await canAdminCompany(id, session.user.id))) {
     return Response.json(
@@ -64,6 +68,17 @@ export async function PATCH(
       typeof value[key] !== "string"
     ) {
       return Response.json({ error: `\`${key}\` must be a string or null` }, { status: 400 });
+    }
+
+    if (key === "plan_image_url" && value[key] !== null) {
+      const candidate =
+        typeof value[key] === "string" ? value[key].trim() : "";
+      if (candidate !== "" && !isHttpUrl(candidate)) {
+        return Response.json(
+          { error: "`plan_image_url` must be an absolute http(s) URL or null" },
+          { status: 400 },
+        );
+      }
     }
 
     const raw = value[key];

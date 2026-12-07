@@ -1,7 +1,31 @@
 import type { NextConfig } from "next";
 
+// Security headers applied to every response.
+//
+// The CSP intentionally sets only the directives we can enforce without
+// breaking Next.js, Leaflet or Three.js: frame-ancestors, base-uri and
+// object-src. A full script-src policy needs nonces and is a separate step.
+const securityHeaders = [
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+  },
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  },
+];
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Do not advertise the framework in responses.
+  poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -11,6 +35,9 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
   },
 };
 

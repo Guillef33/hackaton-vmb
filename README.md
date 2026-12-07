@@ -113,3 +113,8 @@ src/proxy.ts                     Middleware de sesión
 4. Deploy. Next.js usa Fluid compute y `attachDatabasePool` libera las conexiones
    ociosas antes de suspender la función.
 5. Las migraciones se corren localmente con `npm run db:migrate`, no en el build.
+
+## Seguridad
+
+Headers, validación de entrada, rol de base de datos con privilegios mínimos,
+rate limiting y RLS: ver [`docs/SECURITY.md`](docs/SECURITY.md).

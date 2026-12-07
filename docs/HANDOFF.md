@@ -92,7 +92,8 @@ instalar un adapter de base de datos.
 
 ### Reglas
 
-- Público: `/`, `/login`, `/api/health`, `/api/shipments` y `/api/auth/*`.
+- Público: `/`, `/login`, `GET /api/health`, `GET /api/shipments` y
+  `/api/auth/*`. `POST /api/shipments` exige sesión.
 - Todo lo demás requiere sesión (ej. `/publicar`, `/api/orders`).
 - En route handlers, además del middleware, validar sesión:
 
@@ -166,8 +167,9 @@ de los desafíos.
   `/api/vehicles`) con sesión. Arrastrar un marcador guarda lat/lng.
 - El plano de referencia se carga como URL (CAD exportado a PNG/SVG). Para upload
   real de archivos hace falta Object Storage.
-- **Nota de seguridad:** hoy cualquier usuario autenticado puede editar cualquier
-  empresa; falta un modelo de membresías/roles.
+- **Seguridad:** membresías y roles (`owner`/`admin`/`operator`/`viewer`) ya
+  aplican en las APIs de escritura. Estado completo, rol de base de datos y
+  pendientes de RLS en [`SECURITY.md`](SECURITY.md).
 
 > **Monitoreo de stock en almacén/CD:** propuesta completa por etapas, tecnologías
 > y roadmap en [`docs/STOCK-MONITORING.md`](STOCK-MONITORING.md).

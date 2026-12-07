@@ -1,3 +1,4 @@
+import { auth } from "@/lib/auth/server";
 import {
   createShipment,
   isShipmentStatus,
@@ -11,6 +12,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  // Writes require a session: without it any anonymous caller could inject
+  // rows into the demo shipments table.
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   let body: unknown;
 
   try {

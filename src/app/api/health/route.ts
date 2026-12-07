@@ -1,25 +1,22 @@
 import { sql } from "@/lib/db";
 
+// Public liveness probe. It must never leak infrastructure details: no
+// database name, branch, connection host or driver message reaches the
+// response. The full error is logged server-side only.
 export async function GET() {
   try {
-    const { rows } = await sql<{ ok: number; database: string }>(
-      "select 1 as ok, current_database() as database",
-    );
+    await sql("select 1");
 
-    return Response.json({
-      status: "ok",
-      service: "neon-postgres",
-      database: rows[0].database,
-      branch: process.env.NEON_BRANCH ?? null,
-    });
-  } catch (error) {
     return Response.json(
-      {
-        status: "error",
-        service: "neon-postgres",
-        message: error instanceof Error ? error.message : "Unknown error",
-      },
-      { status: 503 },
+      { status: "ok" },
+      { headers: { "cache-control": "no-store" } },
+    );
+  } catch (error) {
+    console.error("[health] database check failed", error);
+
+    return Response.json(
+      { status: "error" },
+      { status: 503, headers: { "cache-control": "no-store" } },
     );
   }
 }

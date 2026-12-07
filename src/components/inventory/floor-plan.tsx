@@ -1,6 +1,7 @@
 "use client";
 
 import type { InventoryStatus } from "@/lib/inventory";
+import { isHttpUrl } from "@/lib/validation";
 
 type PlanSector = {
   code: string;
@@ -168,7 +169,7 @@ export default function FloorPlan({
         <rect width="1000" height="780" fill="#080d14" />
         <rect width="1000" height="780" fill="url(#grid)" />
 
-        {backgroundUrl && (
+        {isHttpUrl(backgroundUrl) && (
           <image
             href={backgroundUrl}
             x="40"

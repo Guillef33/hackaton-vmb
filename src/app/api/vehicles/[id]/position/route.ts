@@ -1,12 +1,16 @@
 import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { canEditCompany } from "@/lib/members";
+import { isUuid } from "@/lib/validation";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
+  if (!isUuid(id)) {
+    return Response.json({ error: "Identificador inválido" }, { status: 400 });
+  }
   const limit = Math.min(
     Math.max(Number(new URL(request.url).searchParams.get("limit") ?? 50), 1),
     500,
@@ -48,6 +52,9 @@ export async function POST(
   }
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return Response.json({ error: "Identificador inválido" }, { status: 400 });
+  }
   const vehicle = await sql<{ company_id: string }>(
     "select company_id from vehicles where id = $1",
     [id],

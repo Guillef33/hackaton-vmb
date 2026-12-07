@@ -6,6 +6,7 @@ import { listRecentMovements, type InventoryStatus } from "@/lib/inventory";
 import CompanyHeader from "@/components/companies/company-header";
 import CompanySettingsForm from "@/components/companies/company-settings-form";
 import MembersPanel from "@/components/companies/members-panel";
+import { cssUrl } from "@/lib/validation";
 
 const statusLabel: Record<InventoryStatus, string> = {
   ok: "Normal",
@@ -54,6 +55,10 @@ async function CompanyOverviewContent({
     listCompanyLocations(company.id),
     listRecentMovements(company.id, 8),
   ]);
+
+  // Only http(s) URLs are rendered, and the value is escaped before it is
+  // interpolated into the CSS declaration.
+  const planBackground = cssUrl(company.plan_image_url);
 
   return (
     <>
@@ -106,13 +111,9 @@ async function CompanyOverviewContent({
 
             <div
               className="mt-4 flex min-h-[220px] flex-1 items-center justify-center rounded-lg border border-dashed border-black/[.12] bg-black/[.02] bg-contain bg-center bg-no-repeat dark:border-white/[.15] dark:bg-white/[.03]"
-              style={
-                company.plan_image_url
-                  ? { backgroundImage: `url("${company.plan_image_url}")` }
-                  : undefined
-              }
+              style={planBackground ? { backgroundImage: planBackground } : undefined}
             >
-              {!company.plan_image_url && (
+              {!planBackground && (
                 <p className="max-w-xs px-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
                   Cargá una URL de plano CAD/PNG/SVG en la configuración para
                   usarlo como referencia.

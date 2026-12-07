@@ -22,6 +22,7 @@ const guardedRoutes = [
   { method: "POST", path: "/api/orders" },
   { method: "POST", path: "/api/inventory/movements" },
   { method: "POST", path: "/api/vehicles/00000000-0000-0000-0000-000000000000/position" },
+  { method: "POST", path: "/api/shipments" },
 ];
 
 let failures = 0;
@@ -42,6 +43,11 @@ async function main() {
   check(
     "health status ok",
     healthBody?.status === "ok",
+    JSON.stringify(healthBody),
+  );
+  check(
+    "health no expone infraestructura",
+    !("database" in (healthBody ?? {})) && !("branch" in (healthBody ?? {})),
     JSON.stringify(healthBody),
   );
 
@@ -66,6 +72,9 @@ async function main() {
       String(response.status),
     );
   }
+
+  const badUuid = await fetch(`${base}/api/vehicles/not-a-uuid/position`);
+  check("uuid inválido → 400", badUuid.status === 400, String(badUuid.status));
 
   if (failures > 0) {
     console.error(`\n${failures} checks fallaron.`);

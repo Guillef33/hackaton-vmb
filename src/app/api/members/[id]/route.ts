@@ -8,6 +8,7 @@ import {
   updateCompanyMember,
   type CompanyRole,
 } from "@/lib/members";
+import { isUuid } from "@/lib/validation";
 
 async function memberCompany(memberId: string) {
   const { rows } = await sql<{ company_id: string }>(
@@ -27,6 +28,9 @@ export async function PATCH(
   }
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return Response.json({ error: "Identificador inválido" }, { status: 400 });
+  }
   const companyId = await memberCompany(id);
 
   if (!companyId) {
@@ -68,6 +72,9 @@ export async function DELETE(
   }
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return Response.json({ error: "Identificador inválido" }, { status: 400 });
+  }
   const companyId = await memberCompany(id);
 
   if (!companyId) {
