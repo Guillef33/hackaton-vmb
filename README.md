@@ -54,6 +54,13 @@ owner; los miembros se agregan por email desde el resumen de la empresa.
 
 `.env.example` muestra el formato. `.env.local` nunca se commitea.
 
+## Documentación
+
+- `docs/PRODUCT-DEFINITION.md` — qué es el producto, filtro de tickets y método de limpieza.
+- `docs/MEMO-COMPLIANCE-NEUQUEN-2026.md` — marco legal y local.
+- `docs/BACKLOG-COMPLIANCE-NEUQUEN.md` — backlog por categorías y dependencias.
+- `docs/SPRINT-1-COMPLIANCE.md` — implementación del primer sprint.
+
 ## Rutas
 
 | Ruta | Acceso | Qué hace |
