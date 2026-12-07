@@ -27,6 +27,10 @@ qué modelo de datos hay detrás de los dos desafíos y qué conviene hacer desp
 | Modo claro / oscuro | Funcionando |
 | Estética industrial (Space Grotesk + IBM Plex Mono) | Funcionando |
 | Planta 3D + inventario y movimientos | Funcionando |
+| Control de stock (saldos, conteos, series) | Funcionando · [`STOCK-CONTROL.md`](STOCK-CONTROL.md) |
+| Cadena de custodia (evidencia y geocerca) | Funcionando · [`CUSTODY.md`](CUSTODY.md) |
+| Administrador de plataforma (`/admin`) | Funcionando · [`SECURITY.md`](SECURITY.md) |
+| Marca 3D (antes VMB) | Funcionando |
 | Origen de datos y tracking | Documentado en la sección 11 |
 | Modelo de datos de los 2 desafíos | Creado con seeds |
 | UI de reprogramación / cobertura de turnos | Pendiente (a propósito) |
@@ -38,7 +42,8 @@ Usuarios creados además de las cuentas del equipo:
 - `matiasoseroff@gmail.com` (Matías Oseroff)
 
 Las contraseñas temporales se entregaron por fuera del repo. **No commitear
-credenciales.** Falta agregar un flujo de cambio/recuperación de contraseña.
+credenciales.** El cambio de contraseña propio está en `/cuenta` y el admin
+puede cambiarla desde `/admin`. Falta la recuperación por email.
 
 ---
 
@@ -139,7 +144,12 @@ códigos de ubicación son únicos **por empresa**; el SKU es único global.
 | `transfers` | Traslados: worker, origen/destino, salida, minutos de viaje, costo, estado. |
 | `locations` | Ubicaciones de la planta (depósito, estantería, máquina, área). |
 | `items` | SKU, stock, mínimo y ubicación. |
-| `stock_movements` | Ledger de entradas/salidas, usuario y referencias a pedidos/entregas. |
+| `stock_movements` | Log legado de entradas/salidas que alimenta "últimos movimientos". |
+| `inventory_balances` | Saldo por ubicación y estado: la fuente de verdad del stock. |
+| `inventory_ledger` | Ledger append-only de doble entrada con motivo y referencia. |
+| `count_sessions` / `count_lines` | Conteo cíclico: snapshot, contado, diferencia y causa. |
+| `stock_units` | Series por unidad; no alteran cantidades. |
+| `custody_transfers` / `custody_lines` / `custody_events` | Cadena de custodia con evidencia, geocerca y hash. |
 
 `shipments` queda como tabla demo del primer setup; no forma parte del dominio
 de los desafíos.
@@ -293,23 +303,26 @@ traslados. Es el siguiente paso natural si el equipo quiere una sola lógica.
 
 ### Mapa
 
-- Ruta pública: `/mapa`.
-- Servicio: **OpenStreetMap** (tiles) + **Leaflet** vía `react-leaflet`. Sin API key
-  ni cuenta, ideal para el MVP.
+- Ruta pública: `/mapa` y `/empresas/[slug]/mapa`.
+- Servicio: **OpenStreetMap** (tiles) + **Leaflet puro** (sin `react-leaflet`).
+  Sin API key ni cuenta, ideal para el MVP.
 - Componentes:
-  - `src/app/mapa/page.tsx` — Server Component, trae la flota y arma stats/tabla.
-  - `src/app/mapa/truck-map.tsx` — wrapper client con `dynamic(..., { ssr: false })`.
-  - `src/app/mapa/leaflet-map.tsx` — Leaflet real; marcadores por estado.
-  - `src/lib/fleet.ts` — query `listVehicleLocations()`.
+  - `src/app/empresas/[slug]/mapa/page.tsx` — Server Component; trae flota.
+  - `src/components/map/fleet-map.tsx` — Leaflet puro; mapa creado una vez en
+    `useEffect` con cleanup `map.remove()`.
+  - `src/components/map/map-workspace.tsx` / `map-editor.tsx` — layout, edición y
+    alta de sitios/camiones.
+  - `src/lib/map.ts` — `listCompanySites()` / `listCompanyVehicles()`.
 - Posición: `coalesce(vehicles.last_lat, sites.lat)` + `last_lng`. Si no hay GPS,
   cae a la coordenada del sitio actual.
 - Los marcadores se colorean: verde disponible, azul en ruta, ámbar mantenimiento.
 - Leaflet se importa solo en cliente (`ssr: false`) porque usa `window` al cargar.
+- GPS: `POST /api/vehicles/[id]/position` ya ingesta posiciones e histórico;
+  `GET` devuelve el recorrido.
 
 **Para Javier (mejora sugerida):** reemplazar OSM por MapLibre/MapTiler/Google si
-hace falta más calidad, sumar un endpoint `POST /api/vehicles/[id]/position` para
-GPS real, clustering y geocercas. OSM tiene política de uso para producción a
-escala; para la hackathon sobra.
+hace falta más calidad, y sumar clustering y geocercas dibujadas. OSM tiene
+política de uso para producción a escala; para la hackathon sobra.
 
 ### Modo oscuro
 
@@ -353,22 +366,21 @@ navegador no tiene WebGL.
 | Tabla | Rol |
 | --- | --- |
 | `locations` | Ubicaciones físicas: depósito, estantería, máquina, área. Incluye `sector` (clave de la escena) y `site_id`. |
-| `items` | SKU, nombre, categoría, unidad, `stock`, `min_stock`, `location_id`. |
-| `stock_movements` | Ledger append-only: `in`/`out`, cantidad, motivo, usuario, `order_id`/`delivery_id` opcionales. |
+| `items` | SKU, nombre, categoría, unidad, `stock` (caché del total), `min_stock`, `location_id`. |
+| `inventory_balances` | Cantidad por empresa, ítem, ubicación y estado (`available`/`reserved`/`in_transit`/`in_custody`/`blocked`). |
+| `inventory_ledger` | Movimiento de doble entrada: origen, destino, cantidad, motivo, referencia y usuario. |
+| `stock_movements` | Log legado `in`/`out` para la vista de últimos movimientos. |
+| `count_sessions` / `count_lines` | Conteos con esperado, contado, diferencia y causa. |
+| `stock_units` | Identidad por unidad serializada. |
+| `custody_transfers` / `custody_lines` / `custody_events` | Transferencias, bultos y evidencia encadenada. |
 
-El estado se calcula siempre en SQL:
+`items.stock` se mantiene como caché para lecturas rápidas y lo actualiza
+`moveStockTx()` en la misma transacción que el ledger. **La verdad son los
+saldos por ubicación y estado.** El estado (`ok`/`low`/`out`) se sigue calculando
+en SQL comparando `stock` con `min_stock`.
 
-```sql
-case
-  when stock <= 0 then 'out'
-  when stock < min_stock then 'low'
-  else 'ok'
-end
-```
-
-`stock_movements.order_id` y `delivery_id` ya existen para conectar despachos y
-entregas más adelante (por ejemplo, una salida automática al confirmar un
-`delivery`).
+El detalle completo del modelo, las reglas de movimiento y los conteos está en
+[`STOCK-CONTROL.md`](STOCK-CONTROL.md).
 
 ### Flujo de un movimiento
 
@@ -376,11 +388,14 @@ entregas más adelante (por ejemplo, una salida automática al confirmar un
 2. El panel muestra los ítems de esa ubicación (o del sector si la ubicación no
    tiene ítems propios).
 3. El formulario postea a `/api/inventory/movements` con sesión.
-4. El handler abre una transacción: bloquea el ítem, actualiza `stock` con guard
-   `stock + delta >= 0`, inserta el movimiento y commitea.
+4. El handler abre una transacción, descuenta o suma en `inventory_balances`
+   con guard de saldo, escribe `inventory_ledger`, actualiza el caché
+   `items.stock` y deja el log legado en `stock_movements`. Todo o nada.
 5. `router.refresh()` vuelve a traer los datos del Server Component.
 
-Si la salida supera el stock, responde `409` y no toca nada.
+Si la salida supera el saldo disponible, responde `409` y no toca nada. Los
+movimientos entre ubicaciones se hacen desde `/inventario/control`, no desde el
+panel 3D.
 
 ### Cómo extender la planta
 
@@ -396,11 +411,12 @@ Si la salida supera el stock, responde `409` y no toca nada.
 
 ### Pendiente / próximos pasos
 
-- Conectar `load`/`unload` de camiones con `orders` y `deliveries`.
-- Vista `stock_balances` para consultar saldo por ubicación desde el ledger.
-- Escaneo QR desde el celular para movimientos.
+- Unir `custody_transfers` con `orders`/`deliveries` y exponer las transiciones
+  de estado del pedido (hoy solo se crea en `pending`).
+- Escaneo real de códigos con la cámara del celular (hoy el código se tipea).
+- Programación ABC y cron para crear conteos automáticamente.
 - Animaciones de camiones/robots y más detalle visual.
-- Tests de la transacción de stock.
+- Tests de integración de la transacción de stock y del cierre de conteos.
 
 ---
 
@@ -563,12 +579,12 @@ Producción (https://hackaton-vmb.vercel.app):
 3. Página de turnos/traslados con conflictos y costos.
 4. Vista `planned_tasks` y un único motor de reasignación.
 5. Importador CSV idempotente de pedidos (`code`/`external_id`).
-6. GPS real: `POST /api/vehicles/[id]/position` + tabla `vehicle_positions`.
-7. Mejorar el mapa (proveedor de tiles, clustering, geocercas, sitios y pedidos).
-8. Inventario 3D: conectar `load`/`unload` con `orders`/`deliveries`, vista `stock_balances` y escaneo QR.
-9. Multiempresa: membresías/roles por empresa (hoy cualquier usuario logueado edita todo).
-10. Completar CRUD de ítems/categorías (hoy se pueden crear; faltan editar/borrar).
-11. Upload real de planos CAD a Object Storage (hoy `plan_image_url` acepta una URL).
-12. Borrar sitios/camiones desde el mapa con validación de dependencias.
-13. Cambio/recuperación de contraseña y verificación de email.
-14. Tests de los endpoints y de las queries críticas.
+6. Integrar GPS de un proveedor al endpoint de posiciones existente.
+7. Mapa: clustering y geocercas dibujadas; replay avanzado.
+8. Unir custodia con pedidos/entregas y exponer transiciones de estado del pedido.
+9. Programación ABC + cron y escaneo de códigos con la cámara.
+10. Offline para custodia y conteos en campo (cola idempotente).
+11. Object Storage para planos grandes y fotos de evidencia.
+12. Endurecer la base: rol `app_user`, RLS y rate limiting (ver `SECURITY.md`).
+13. Recuperación de contraseña por email y verificación de email.
+14. Tests de integración de auth, stock, custodia y conteos.

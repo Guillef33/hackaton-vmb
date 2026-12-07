@@ -6,6 +6,36 @@ de dominio y desafíos, leer también:
 
 - [`docs/HANDOFF.md`](HANDOFF.md) — modelo de los desafíos, auth, datos y tracking.
 - [`docs/STOCK-MONITORING.md`](STOCK-MONITORING.md) — propuesta de stock por etapas.
+- [`docs/STOCK-CONTROL.md`](STOCK-CONTROL.md) — ledger, saldos, conteos y series.
+- [`docs/CUSTODY.md`](CUSTODY.md) — cadena de custodia, evidencia y geocerca.
+- [`docs/SECURITY.md`](SECURITY.md) — superficie de ataque y roles de plataforma.
+- [`docs/EMAIL-STOCK.md`](EMAIL-STOCK.md) y
+  [`docs/EMAIL-OPERATIONS.md`](EMAIL-OPERATIONS.md) — resúmenes para el equipo.
+
+---
+
+## 0. Última actualización (2026-12-07)
+
+Cambios de la última tanda, ya en `main`:
+
+1. **Marca 3D.** El tenant histórico `vmb` pasó a `3d` (nombre, patentes
+   `3D-101..103`, códigos `3D-DEMO*`, plano `/plano-3d.svg`). Las URLs viejas
+   `/empresas/vmb/*` redirigen. El seed es idempotente.
+2. **Administrador de plataforma.** El rol vive en `neon_auth."user".role`
+   (`admin`/`user`). Panel `/admin` para usuarios y empresas: crear, cambiar
+   rol, contraseña, banear y eliminar. Crear empresas es solo para admin.
+   Las tres cuentas del equipo son admin.
+3. **Control de stock.** `inventory_balances` por ubicación y estado,
+   `inventory_ledger` append-only, `items.stock` como caché, conteos cíclicos
+   con causa raíz y series por unidad. Página
+   `/empresas/[slug]/inventario/control`.
+4. **Cadena de custodia.** `custody_transfers/lines/events` con escaneo, foto,
+   firma, geocerca de 300 m y hash chain. Página `/empresas/[slug]/custodia`.
+5. **Seguridad.** Escrituras con sesión, validación de UUID, headers, health sin
+   infraestructura y `plan_image_url` restringido a http(s) o imagen raster en
+   data URL (≤1,5 MB).
+6. **Documentación.** `SECURITY.md`, `STOCK-CONTROL.md`, `CUSTODY.md` y los dos
+   emails.
 
 ---
 
@@ -18,8 +48,13 @@ Aplicación **multiempresa** de logística Oil & Gas con:
 - Plano 2D tipo CAD por empresa (SVG + plano de referencia opcional).
 - Inventario por empresa con movimientos y alta de productos.
 - Mapa de flota editable: depósitos, destinos y camiones (Leaflet).
-- Auth con Neon Auth (email + contraseña) y **roles por empresa**
-  (owner/admin/operator/viewer) con enforcement en las APIs.
+- Auth con Neon Auth (email + contraseña), **administrador de plataforma** y
+  **roles por empresa** (owner/admin/operator/viewer) con enforcement en las
+  APIs.
+- **Control de stock**: saldos por ubicación/estado, ledger de doble entrada,
+  conteos cíclicos con causa raíz y series por unidad.
+- **Cadena de custodia**: transferencias con escaneo, foto, firma, geocerca y
+  eventos encadenados por hash.
 - Pedidos por empresa, GPS con histórico/recorrido, auto-refresh y cambio de
   contraseña.
 - Estética industrial (Space Grotesk + IBM Plex Mono, naranja/grafito).
@@ -144,13 +179,18 @@ src/app/api/...                   Auth, companies, sites, vehicles, items,
 | --- | --- |
 | `locations` | Depósitos, racks, máquinas, áreas. `sector` mapea a la escena 3D. |
 | `items` | SKU, categoría, unidad, `stock`, `min_stock`, ubicación. |
-| `stock_movements` | Ledger `in`/`out` con usuario y referencias opcionales a pedido/entrega. |
+| `stock_movements` | Log legado `in`/`out` que alimenta la lista de últimos movimientos. |
+| `inventory_balances` | Fuente de verdad: cantidad por empresa, ítem, ubicación y estado (`available`/`reserved`/`in_transit`/`in_custody`/`blocked`). |
+| `inventory_ledger` | Libro append-only de doble entrada (origen y destino) con motivo y referencia. |
+| `count_sessions` / `count_lines` | Conteo cíclico: snapshot, contado, diferencia y causa. |
+| `stock_units` | Series por unidad, con ubicación y estado. No altera cantidades. |
+| `custody_transfers` / `custody_lines` / `custody_events` | Cadena de custodia con evidencia, geocerca y hash chain. |
 | `company_members` | `user_id`, `email`, rol. Bootstrap: usuarios existentes quedan owners de las empresas seed. |
 | `vehicle_positions` | Histórico GPS: lat/lng, velocidad, heading, fuente, timestamp. |
 
-`items.stock` es el saldo materializado para lecturas rápidas; los movimientos
-son la fuente de auditoría. `order_id`/`delivery_id` en el ledger están
-reservados para conectar carga/descarga de camiones (pendiente).
+`items.stock` es un **caché** del total y lo mantiene `moveStockTx()` en la misma
+transacción que el ledger. La verdad son los saldos por ubicación/estado. El
+detalle está en [`STOCK-CONTROL.md`](STOCK-CONTROL.md).
 
 ### Seeds
 
@@ -179,11 +219,14 @@ reservados para conectar carga/descarga de camiones (pendiente).
 - `src/proxy.ts` debe estar dentro de `src/` (en la raíz Next no lo tomaba).
 - El matcher excluye archivos con punto (`.*\\..*`) para servir el SVG del plano.
 - Login soporta `?next=/ruta` y vuelve ahí después de autenticar.
-- Usuarios existentes (sin contraseñas acá): `guillef33@gmail.com`,
-  `javierdicamillo@gmail.com`, `matiasoseroff@gmail.com`.
-- **Seguridad:** ver [`SECURITY.md`](SECURITY.md). Membresías/roles ya existen y
-  se validan en las APIs de escritura; quedan pendientes el rol de base de datos
-  con privilegios mínimos, RLS con claims por request y rate limiting.
+- Cuentas del equipo (sin contraseñas acá): `guillef33@gmail.com`,
+  `javierdicamillo@gmail.com`, `matiasoseroff@gmail.com`. Las tres son
+  **administradoras de plataforma** (`role = 'admin'`) y owners de las empresas
+  seed. Requieren re-login para que el rol viaje en la cookie de sesión.
+- **Seguridad:** ver [`SECURITY.md`](SECURITY.md). Membresías/roles y admin de
+  plataforma ya existen y se validan en las APIs; quedan pendientes el rol de
+  base de datos con privilegios mínimos, RLS con claims por request y rate
+  limiting.
 
 ---
 
@@ -191,9 +234,12 @@ reservados para conectar carga/descarga de camiones (pendiente).
 
 | Ruta | Acceso | Función |
 | --- | --- | --- |
-| `/` | Público | Directorio de empresas + alta de empresa (con sesión). |
+| `/` | Público | Directorio de empresas; alta solo para admin de plataforma. |
+| `/admin` | Admin de plataforma | Usuarios, empresas, roles y contraseñas. |
 | `/empresas/[slug]` | Público | Resumen, distribución, plano, ubicaciones. |
 | `/empresas/[slug]/inventario` | Público | Planta 3D/2D, dashboard, tabla, alta de producto. |
+| `/empresas/[slug]/inventario/control` | Sesión + membresía | Saldos, conteos y series. |
+| `/empresas/[slug]/custodia` | Sesión + membresía | Transferencias y cadena de custodia. |
 | `/empresas/[slug]/mapa` | Público | Mapa; edición con sesión y roles. |
 | `/empresas/[slug]/publicar` | Sesión + operador | Pedidos de esa empresa. |
 | `/cuenta` | Sesión | Cambio de contraseña. |
@@ -203,8 +249,36 @@ reservados para conectar carga/descarga de camiones (pendiente).
 
 ### Crear empresa
 
-`POST /api/companies` (auth) inserta la empresa + un sitio “Base principal” +
-las 10 ubicaciones estándar, en una transacción. No crea ítems.
+`POST /api/companies` (solo admin de plataforma) inserta la empresa + un sitio
+“Base principal” + las 10 ubicaciones estándar + la membresía `owner` del
+creador, en una transacción. No crea ítems.
+
+### Control de stock
+
+- Balances por ubicación/estado en `inventory_balances`; ledger append-only en
+  `inventory_ledger`. `items.stock` es caché y nunca se edita a mano.
+- `POST /api/inventory/transfers` mueve stock con reglas de saldo.
+- Conteos: `POST /api/inventory/counts`, líneas y cierre con ajuste.
+- Series: `GET/POST /api/items/[id]/units`, `PATCH /api/units/[id]`.
+- Detalle: [`STOCK-CONTROL.md`](STOCK-CONTROL.md).
+
+### Cadena de custodia
+
+- `draft → in_transit → received/disputed`, con escaneo, foto, firma,
+  geolocalización y contraparte nombrada.
+- Geocerca de 300 m (`CUSTODY_GEOFENCE_METERS`); excepción solo owner/admin.
+- Eventos append-only encadenados por hash.
+- Mueve stock: disponible → en tránsito al cargar; tránsito → disponible al
+  recibir; faltante → bloqueado.
+- Detalle: [`CUSTODY.md`](CUSTODY.md).
+
+### Administración de plataforma
+
+- Rol en `neon_auth."user".role`: `admin` (superadmin) o `user`.
+- `/admin` gestiona usuarios y empresas; `POST /api/companies` es solo admin.
+- `getMembership()` devuelve `owner` para un admin de plataforma, así opera
+  cualquier empresa sin membresía.
+- Detalle: [`SECURITY.md`](SECURITY.md).
 
 ### Crear / editar producto
 
@@ -263,7 +337,9 @@ La UI hace `router.refresh()` después de mover.
 - **Bug histórico resuelto:** react-leaflet 5 rompía al volver al mapa
   (`Map container is being reused`). No volver a introducirlo.
 
-Pendiente: clustering, geocercas, historial de rutas, borrar entidades y GPS real.
+Pendiente en el mapa: clustering, geocercas visuales, historial de rutas y GPS
+real. La geocerca operativa ya existe del lado de custodia (validación de
+cargar/recibir), no como dibujo en el mapa.
 
 ---
 
@@ -356,6 +432,13 @@ Checklist:
 12. Ítems: crear, editar y borrar; con movimientos debe dar 409.
 13. GPS: “Ver recorrido” dibuja la polilínea.
 14. `/cuenta`: cambiar contraseña y volver a iniciar sesión.
+15. Control de stock: mover entre ubicaciones, iniciar un conteo, cerrar con
+    diferencia y ver el ajuste en el ledger.
+16. Custodia: crear transferencia, cargar con foto/firma/geocerca y recibir.
+    Probar fuera de geocerca (422) y la excepción de owner/admin.
+17. `/admin`: crear usuario, cambiar rol y contraseña, eliminar una empresa de
+    prueba.
+18. Plano: subir una imagen ≤1,5 MB y verla en el resumen y en el plano 2D.
 
 Para pruebas de navegador se usó Chrome headless + Playwright contra WebGL
 (SwiftShader). No forma parte del repo.
@@ -366,8 +449,9 @@ Para pruebas de navegador se usó Chrome headless + Playwright contra WebGL
 
 1. **Bootstrap de roles:** los usuarios existentes quedaron owners de las empresas
    seed. Un usuario nuevo no ve/edita empresas hasta que lo agreguen.
-2. **Plano CAD:** acepta URL o archivo chico como data URL (≤1.5 MB). No hay
-   Object Storage; para archivos grandes hace falta.
+2. **Plano CAD:** acepta URL http(s) o imagen raster en data URL (PNG/JPEG/WebP,
+   ≤1.5 MB). SVG se rechaza a propósito. No hay Object Storage; para archivos
+   grandes hace falta.
 3. **Sectores 3D fijos.** No se pueden crear sectores arbitrarios con geometría.
 4. **Borrar:** sitios/camiones/productos validan dependencias; no hay soft delete.
 5. **Tiempo real:** polling cada 20 s, no SSE/WebSocket.
@@ -387,17 +471,18 @@ Para pruebas de navegador se usó Chrome headless + Playwright contra WebGL
 
 ## 14. Roadmap priorizado
 
-1. **Conectar stock con entregas:** `load` al despachar, `unload` al recibir,
-   usando `stock_movements.order_id/delivery_id` (requiere líneas de pedido).
-2. **Clustering/geocercas** y replay avanzado del mapa.
-3. **Object Storage** para planos CAD grandes y adjuntos.
-4. **Tiempo real** con SSE/WebSocket si el polling no alcanza.
-5. **Tests** unitarios/integración (auth, stock, APIs, roles).
-6. **Reset de contraseña por email** y verificación de email.
-7. **Soft delete / auditoría** de cambios.
-8. **Editor de planta 3D** (sectores/geometría configurables).
-9. **Asignación de pedidos a entregas** y reprogramación asistida.
-10. **KPIs y reportes** exportables.
+1. **Unir custodia con pedidos:** enlazar `custody_transfers` a `orders` y
+   exponer las transiciones del pedido (hoy solo se crea en `pending`).
+2. **Programación ABC + cron** para crear conteos cíclicos automáticamente.
+3. **Escaneo real de códigos** con la cámara del navegador (`BarcodeDetector`).
+4. **Clustering** y geocercas dibujadas en el mapa; replay avanzado.
+5. **Offline** para custodia y conteos en campo (cola idempotente).
+6. **Object Storage** para planos grandes y fotos de evidencia.
+7. **Tiempo real** con SSE/WebSocket si el polling no alcanza.
+8. **Tests** de integración (auth, stock, custodia, conteos, roles).
+9. **Reset de contraseña por email** y verificación de email.
+10. **Soft delete / auditoría** de cambios y **KPIs** exportables.
+11. **Editor de planta 3D** (sectores/geometría configurables).
 
 ---
 

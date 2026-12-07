@@ -59,6 +59,8 @@ owner; los miembros se agregan por email desde el resumen de la empresa.
 | `/` | Público | Directorio de empresas con métricas y estado de stock. |
 | `/empresas/[slug]` | Público | Resumen, distribución y plano de una empresa. |
 | `/empresas/[slug]/inventario` | Público | Planta 3D + plano 2D + inventario de esa empresa. |
+| `/empresas/[slug]/inventario/control` | Sesión + membresía | Saldos, conteos y series. |
+| `/empresas/[slug]/custodia` | Sesión + membresía | Transferencias y cadena de custodia. |
 | `/empresas/[slug]/mapa` | Público | Sitios, camiones y recorridos; editable con sesión. |
 | `/empresas/[slug]/publicar` | Sesión + operador | Publicar pedidos de esa empresa. |
 | `/admin` | Admin de plataforma | Usuarios, empresas, roles y contraseñas. |
@@ -126,6 +128,13 @@ unidad: [`docs/STOCK-CONTROL.md`](docs/STOCK-CONTROL.md).
 
 Transferencias con escaneo, foto, firma, geocerca y responsables por traspaso:
 [`docs/CUSTODY.md`](docs/CUSTODY.md).
+
+## Resúmenes para el equipo
+
+- [`docs/EMAIL-STOCK.md`](docs/EMAIL-STOCK.md): qué se implementó en gestión de
+  stock.
+- [`docs/EMAIL-OPERATIONS.md`](docs/EMAIL-OPERATIONS.md): operación punta a punta
+  de una empresa, con roles y estados.
 
 ## Seguridad
 
