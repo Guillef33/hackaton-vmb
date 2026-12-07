@@ -913,3 +913,280 @@ update neon_auth."user"
          'matiasoseroff@gmail.com'
        )
    and role is distinct from 'admin';
+
+-- ---------------------------------------------------------------------------
+-- Compliance: documentos, requisitos, gate y remito digital
+-- ---------------------------------------------------------------------------
+-- Sprint 1: LEG-01 (motor de requisitos), LEG-02 (vault documental),
+-- LEG-03 (gate de despacho), DAT-02 (storage abstraction) y FIS-01 (remito).
+-- Las reglas viven en datos versionados; no se hardcodean en el código.
+
+alter table companies add column if not exists cuit text;
+alter table companies add column if not exists address text;
+
+create table if not exists document_types (
+  code text primary key,
+  name text not null,
+  scope text not null check (scope in ('company', 'vehicle', 'person', 'cargo')),
+  default_severity text not null default 'B' check (default_severity in ('B', 'W', 'I')),
+  requires_expiry boolean not null default true,
+  is_sensitive boolean not null default false,
+  legal_source text,
+  created_at timestamptz not null default now()
+);
+
+insert into document_types
+  (code, name, scope, default_severity, requires_expiry, is_sensitive, legal_source)
+values
+  ('arca_constancia', 'Constancia de inscripción ARCA', 'company', 'B', true, false, 'ARCA'),
+  ('ride', 'RIdE — Registro Informático de Empleadores', 'company', 'B', true, false, 'Ley 3468 / Decreto 984/2025'),
+  ('registro_hidrocarburos', 'Registro Provincial de Empresas Hidrocarburíferas', 'company', 'B', true, false, 'Decreto 1342/2015 / Res. 138/2025'),
+  ('compre_neuquino', 'Compre Neuquino', 'company', 'W', true, false, 'Ley 3338'),
+  ('art', 'ART con cláusula de no repetición', 'company', 'B', true, false, 'Ley 24.557 / contractual'),
+  ('seguro_vida', 'Seguro de vida obligatorio', 'company', 'B', true, false, 'Decreto 1567/74'),
+  ('rc_auto', 'Responsabilidad civil automotor', 'company', 'B', true, false, 'Ley 24.449'),
+  ('seguro_ambiental', 'Seguro ambiental', 'company', 'B', true, false, 'Ley 25.675 art. 22'),
+  ('f931', 'F931 y nómina', 'company', 'B', true, false, 'Laboral'),
+  ('cct', 'Declaración de CCT', 'company', 'W', false, false, 'CCT 644/12 / 40/89 / 545/08'),
+  ('rto_vtv', 'RTO / VTV', 'vehicle', 'B', true, false, 'Ley 24.449'),
+  ('habilitacion_peligrosas', 'Habilitación para mercancías peligrosas', 'vehicle', 'B', true, false, 'Res. 64/2022'),
+  ('licencia_profesional', 'Licencia profesional C/D/E', 'person', 'B', true, false, 'Ley 24.449'),
+  ('psicofisico', 'Certificado psicofísico', 'person', 'B', true, false, 'Provincial'),
+  ('ansv_peligrosas', 'Certificado ANSV para mercancías peligrosas', 'person', 'B', true, false, 'ANSV'),
+  ('apto_medico', 'Apto médico', 'person', 'B', true, true, 'Provincial / operador'),
+  ('induccion', 'Inducción de seguridad', 'person', 'B', true, false, 'Operador'),
+  ('epp', 'Entrega de EPP', 'person', 'B', true, false, 'Res. 299/2011 / operador'),
+  ('mtr', 'MTR / certificado de calidad', 'cargo', 'B', true, false, 'API / IRAM / operador'),
+  ('msds', 'FDS / MSDS', 'cargo', 'B', true, false, 'SGA / Res. 64/2022'),
+  ('ficha_emergencia', 'Ficha de Emergencia MERCOSUR', 'cargo', 'B', true, false, 'Res. 64/2022'),
+  ('remito_cai', 'Remito digital con CAI', 'cargo', 'B', false, false, 'RG 5678/2025'),
+  ('guia_mineral', 'Guía de Mineral', 'cargo', 'B', true, false, 'Provincial'),
+  ('mere', 'MERE — Manifiesto Electrónico de Residuos Especiales', 'cargo', 'B', false, false, 'Ley 1875 / Decreto 2263/2015'),
+  ('seguro_carga', 'Seguro de carga', 'cargo', 'W', true, false, 'Contractual')
+on conflict (code) do nothing;
+
+create table if not exists rule_sets (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  name text not null,
+  version integer not null default 1,
+  status text not null default 'active' check (status in ('draft', 'active', 'archived')),
+  effective_from date not null default current_date,
+  source text,
+  legal_review text not null default 'pending' check (legal_review in ('pending', 'reviewed', 'rejected')),
+  notes text,
+  created_by text,
+  created_at timestamptz not null default now(),
+  unique (company_id, name, version)
+);
+
+create table if not exists requirements (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  rule_set_id uuid not null references rule_sets (id) on delete cascade,
+  operator_name text,
+  site_id uuid references sites (id),
+  service_type text,
+  cargo_type text,
+  document_type_code text not null references document_types (code),
+  severity text not null default 'B' check (severity in ('B', 'W', 'I')),
+  valid_window_days integer not null default 30 check (valid_window_days >= 0),
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists requirements_company_idx
+  on requirements (company_id, operator_name, cargo_type);
+create index if not exists requirements_rule_set_idx
+  on requirements (rule_set_id);
+
+-- Archivos: abstracción de storage. El driver del piloto vive en Postgres
+-- para funcionar en Vercel sin credenciales externas; la interfaz permite
+-- cambiar a S3/R2 sin tocar el dominio.
+create table if not exists app_files (
+  key uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  file_name text not null,
+  mime_type text not null,
+  size_bytes integer not null check (size_bytes > 0),
+  sha256 text not null,
+  data bytea not null,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists app_files_company_idx on app_files (company_id);
+
+create table if not exists documents (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  document_type_code text not null references document_types (code),
+  scope_type text not null check (scope_type in ('company', 'vehicle', 'person', 'cargo')),
+  scope_id text not null,
+  scope_label text,
+  issuer text,
+  document_number text,
+  valid_from date,
+  valid_to date,
+  file_key uuid references app_files (key),
+  file_name text,
+  mime_type text,
+  size_bytes integer,
+  sha256 text,
+  status text not null default 'active' check (status in ('pending', 'active', 'rejected', 'deleted')),
+  verified_by text,
+  verified_at timestamptz,
+  notes text,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists documents_company_idx
+  on documents (company_id, document_type_code);
+create index if not exists documents_scope_idx
+  on documents (company_id, scope_type, scope_id);
+create index if not exists documents_valid_to_idx
+  on documents (company_id, valid_to);
+
+create table if not exists document_events (
+  id bigserial primary key,
+  company_id uuid not null references companies (id) on delete cascade,
+  document_id uuid not null references documents (id) on delete cascade,
+  action text not null check (action in ('created', 'verified', 'rejected', 'deleted', 'updated')),
+  actor_user_id text,
+  actor_email text,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists dispatch_checks (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  vehicle_id uuid references vehicles (id),
+  driver_name text,
+  driver_document text,
+  cargo_type text,
+  origin_site_id uuid references sites (id),
+  destination_site_id uuid references sites (id),
+  result text not null check (result in ('ready', 'warning', 'blocked')),
+  reasons jsonb not null default '[]'::jsonb,
+  snapshot jsonb not null default '{}'::jsonb,
+  override_reason text,
+  checked_by text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists dispatch_checks_company_idx
+  on dispatch_checks (company_id, created_at desc);
+
+create table if not exists cai_ranges (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  point_of_sale integer not null check (point_of_sale > 0),
+  cai text not null,
+  valid_from date not null,
+  valid_to date not null,
+  next_number integer not null default 1 check (next_number > 0),
+  end_number integer not null check (end_number >= next_number),
+  status text not null default 'active' check (status in ('active', 'exhausted', 'expired', 'disabled')),
+  created_at timestamptz not null default now(),
+  unique (company_id, point_of_sale, cai)
+);
+
+create table if not exists remitos (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  cai_range_id uuid not null references cai_ranges (id),
+  code text not null,
+  point_of_sale integer not null,
+  number integer not null,
+  cai text not null,
+  issued_at timestamptz not null default now(),
+  receiver_name text not null,
+  receiver_doc text,
+  origin text not null,
+  destination text not null,
+  cargo text not null,
+  qty numeric(12, 3) not null check (qty > 0),
+  unit text not null default 'unidad',
+  vehicle_plate text,
+  driver_name text,
+  status text not null default 'issued' check (status in ('issued', 'void')),
+  qr_payload text not null,
+  created_by text,
+  created_at timestamptz not null default now(),
+  unique (company_id, code),
+  unique (company_id, point_of_sale, number)
+);
+
+create index if not exists remitos_company_idx
+  on remitos (company_id, issued_at desc);
+
+-- Seed: un rule set base por empresa y un rango de CAI de demo.
+do $$
+declare
+  c record;
+  rs_id uuid;
+begin
+  for c in select id from companies loop
+    select id into rs_id
+      from rule_sets
+     where company_id = c.id and name = 'Base Neuquén 2026' and version = 1;
+
+    if rs_id is null then
+      insert into rule_sets
+        (company_id, name, version, status, effective_from, source, legal_review, notes)
+      values
+        (c.id, 'Base Neuquén 2026', 1, 'active', current_date,
+         'Memo compliance 2026', 'pending',
+         'Matriz mínima para operar en Neuquén')
+      returning id into rs_id;
+    end if;
+
+    insert into requirements
+      (company_id, rule_set_id, operator_name, service_type, cargo_type,
+       document_type_code, severity)
+    select c.id, rs_id, null, null, null, dt.code, dt.default_severity
+      from document_types dt
+     where dt.code in (
+       'ride', 'registro_hidrocarburos', 'art', 'seguro_vida', 'rc_auto',
+       'licencia_profesional', 'rto_vtv', 'apto_medico', 'induccion', 'epp',
+       'remito_cai', 'msds', 'ficha_emergencia'
+     )
+       and not exists (
+         select 1 from requirements r
+          where r.rule_set_id = rs_id and r.document_type_code = dt.code
+       );
+  end loop;
+end $$;
+
+insert into cai_ranges
+  (company_id, point_of_sale, cai, valid_from, valid_to, next_number, end_number, status)
+select c.id, 1, '12345678901234', '2026-01-01', '2027-12-31', 1, 1000, 'active'
+  from companies c
+ where not exists (
+   select 1 from cai_ranges r
+    where r.company_id = c.id and r.point_of_sale = 1 and r.cai = '12345678901234'
+ );
+
+-- RLS: las tablas nuevas se fuerzan a nivel de base. La app setea
+-- `app.company_id` por transacción con withTenant(); si falta, no devuelve
+-- filas en lugar de filtrar datos de otra empresa.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'rule_sets', 'requirements', 'app_files', 'documents',
+    'document_events', 'dispatch_checks', 'cai_ranges', 'remitos'
+  ] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('alter table %I force row level security', t);
+    execute format('drop policy if exists %I on %I', t || '_tenant', t);
+    execute format(
+      'create policy %I on %I using (company_id = nullif(current_setting(''app.company_id'', true), '''')::uuid) with check (company_id = nullif(current_setting(''app.company_id'', true), '''')::uuid)',
+      t || '_tenant', t
+    );
+  end loop;
+end $$;
