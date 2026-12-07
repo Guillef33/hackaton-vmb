@@ -7,6 +7,7 @@ const TABS = [
   { href: "", label: "Resumen" },
   { href: "/inventario", label: "Planta 3D" },
   { href: "/custodia", label: "Custodia" },
+  { href: "/cumplimiento", label: "Cumplimiento" },
   { href: "/publicar", label: "Pedidos" },
   { href: "/mapa", label: "Mapa" },
 ];
