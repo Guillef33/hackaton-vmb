@@ -22,6 +22,14 @@ export default function AuthNav() {
         <span className="text-zinc-400">...</span>
       ) : user ? (
         <>
+          {(user as { role?: string }).role === "admin" && (
+            <Link
+              href="/admin"
+              className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
+            >
+              Admin
+            </Link>
+          )}
           <Link
             href="/cuenta"
             className="hidden text-zinc-600 underline-offset-4 hover:underline sm:inline dark:text-zinc-400"

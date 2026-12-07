@@ -1,5 +1,6 @@
 import { io } from "next/cache";
 import { sql } from "@/lib/db";
+import { isPlatformAdmin } from "@/lib/admin";
 
 export const COMPANY_ROLES = ["owner", "admin", "operator", "viewer"] as const;
 export type CompanyRole = (typeof COMPANY_ROLES)[number];
@@ -29,6 +30,12 @@ export async function getMembership(
   companyId: string,
   userId: string,
 ): Promise<CompanyRole | null> {
+  // Un administrador de plataforma opera cualquier empresa sin necesidad de
+  // ser miembro. Devuelve "owner" para atravesar los mismos chequeos.
+  if (await isPlatformAdmin(userId)) {
+    return "owner";
+  }
+
   const { rows } = await sql<{ role: CompanyRole }>(
     "select role from company_members where company_id = $1 and user_id = $2",
     [companyId, userId],

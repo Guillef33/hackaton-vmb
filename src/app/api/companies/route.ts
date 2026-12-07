@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth/server";
+import { isPlatformAdmin } from "@/lib/admin";
 import { createCompany, type DistributionMode } from "@/lib/companies";
 
 const DISTRIBUTION_MODES: DistributionMode[] = ["own", "external", "hybrid"];
@@ -7,6 +8,14 @@ export async function POST(request: Request) {
   const { data: session } = await auth.getSession();
   if (!session?.user) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Crear empresas es una operación de plataforma: solo el administrador.
+  if (!(await isPlatformAdmin(session.user.id))) {
+    return Response.json(
+      { error: "Solo un administrador puede crear empresas" },
+      { status: 403 },
+    );
   }
 
   const body = await request.json().catch(() => null);

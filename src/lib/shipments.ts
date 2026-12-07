@@ -43,7 +43,7 @@ export async function listShipments(): Promise<Shipment[]> {
 }
 
 export async function createShipment(input: NewShipment): Promise<Shipment> {
-  const trackingCode = `VMB-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const trackingCode = `3D-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
   const { rows } = await sql<Shipment>(
     `insert into shipments (tracking_code, origin, destination, cargo, status)

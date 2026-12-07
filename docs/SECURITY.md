@@ -16,6 +16,8 @@ Stack: Next.js 16 + Neon Postgres + Neon Auth, desplegado en Vercel Hobby.
 | Headers de seguridad + `X-Powered-By` apagado | **Aplicada** |
 | Regresión en `npm run smoke` | **Aplicada** |
 | APIs de custodia con sesión, membresía y evidencia | **Aplicada** |
+| Crear empresa solo por administrador de plataforma | **Aplicada** |
+| Panel admin con gestión de usuarios y empresas | **Aplicada** |
 | Rol de base de datos `app_user` (sin DDL) | **Pendiente** (Neon + Vercel) |
 | RLS con claims por request | **Pendiente** (fase 2) |
 | Rate limiting compartido | **Pendiente** (necesita store) |
@@ -59,6 +61,29 @@ El riesgo real hoy es más simple y más probable:
   `base-uri` y `object-src`. `poweredByHeader` apagado.
 - Los secretos viven en `.env.local` / Vercel; `.env*` y `.neon` están en
   `.gitignore`.
+
+## Roles de plataforma
+
+Hay dos niveles, y no se mezclan:
+
+| Nivel | Dónde vive | Qué puede |
+| --- | --- | --- |
+| `admin` de plataforma | `neon_auth."user".role` | CRUD de usuarios y empresas, cambiar contraseñas y roles, entrar a cualquier empresa |
+| `user` (usuario empresa) | idem | Operar solo dentro de las empresas donde tiene membresía |
+
+Los roles por empresa (`owner`/`admin`/`operator`/`viewer`) siguen en
+`company_members`. Un `admin` de plataforma atraviesa los chequeos de empresa
+como `owner` sin necesidad de ser miembro (`getMembership` en
+`src/lib/members.ts`).
+
+- Panel: `/admin` (solo administradores).
+- Bootstrap: `db/schema.sql` promueve `guillef33@gmail.com` si la cuenta existe.
+- Para promover otra cuenta: `/admin` → rol "Administrador".
+- Guardas: no se puede eliminar ni bloquear el propio usuario, y siempre debe
+  quedar al menos un administrador.
+
+La gestión de usuarios y contraseñas usa el plugin admin de Better Auth que
+Neon Auth expone en `/api/auth/admin/*` (tipado en `src/lib/auth/server.ts`).
 
 ## Pendiente en Neon (hacer una vez)
 

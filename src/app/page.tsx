@@ -1,5 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { io } from "next/cache";
+import { auth } from "@/lib/auth/server";
+import { isPlatformAdmin } from "@/lib/admin";
 import { listCompanies, type Company } from "@/lib/companies";
 import CompanyCreateForm from "@/components/companies/company-create-form";
 
@@ -155,6 +158,31 @@ function MiniStat({ label, value }: { label: string; value: number }) {
   );
 }
 
+async function HeroActions() {
+  await io();
+  const { data: session } = await auth.getSession();
+  const canCreate = session?.user
+    ? await isPlatformAdmin(session.user.id)
+    : false;
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <CompanyCreateForm
+        authenticated={Boolean(session?.user)}
+        canCreate={canCreate}
+      />
+      {canCreate && (
+        <Link
+          href="/admin"
+          className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange-600 underline-offset-4 hover:underline dark:text-orange-400"
+        >
+          Panel de administración →
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col">
@@ -163,7 +191,7 @@ export default function Home() {
           <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div className="flex max-w-3xl flex-col gap-5">
               <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-orange-600 dark:text-orange-400">
-                VMB · Centro de operaciones
+                3D · Centro de operaciones
               </p>
               <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
                 Un centro de control para{" "}
@@ -177,9 +205,22 @@ export default function Home() {
                 Cada compañía tiene su planta 3D, su inventario y su esquema de
                 distribución, propio o tercerizado.
               </p>
+              <p className="max-w-2xl text-pretty text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+                Conciliación de stock de punta a punta: saldos por ubicación y
+                estado, conteos cíclicos con causa raíz, y cadena de custodia
+                con escaneo, foto, firma y geocerca en cada traspaso. La
+                diferencia entre el stock físico y el registrado deja de ser una
+                sorpresa y pasa a ser un caso con responsable.
+              </p>
             </div>
 
-            <CompanyCreateForm />
+            <Suspense
+              fallback={
+                <div className="h-24 w-full max-w-xs animate-pulse rounded-xl border border-black/[.1] bg-black/[.03] dark:border-white/[.12] dark:bg-white/[.04]" />
+              }
+            >
+              <HeroActions />
+            </Suspense>
           </div>
         </div>
       </section>

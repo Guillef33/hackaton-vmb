@@ -61,9 +61,10 @@ owner; los miembros se agregan por email desde el resumen de la empresa.
 | `/empresas/[slug]/inventario` | Público | Planta 3D + plano 2D + inventario de esa empresa. |
 | `/empresas/[slug]/mapa` | Público | Sitios, camiones y recorridos; editable con sesión. |
 | `/empresas/[slug]/publicar` | Sesión + operador | Publicar pedidos de esa empresa. |
+| `/admin` | Admin de plataforma | Usuarios, empresas, roles y contraseñas. |
 | `/cuenta` | Sesión | Cambiar contraseña. |
 | `/login` | Público | Ingresar o crear cuenta (email + contraseña). |
-| `/publicar` | Público | Redirect a `/empresas/vmb/publicar`. |
+| `/publicar` | Público | Redirect a `/empresas/3d/publicar`. |
 | `POST /api/orders` | Requiere sesión | Crea un pedido. |
 | `GET /api/health` | Público | Healthcheck de Postgres. |
 | `GET /api/inventory?companyId=...` | Público | Inventario de una empresa. |
@@ -73,7 +74,9 @@ owner; los miembros se agregan por email desde el resumen de la empresa.
 | `POST/PATCH/DELETE /api/sites`, `/api/vehicles` | Sesión + operador | Editar/borrar sitios y camiones. |
 | `POST /api/vehicles/[id]/position` | Sesión + operador | Ingesta GPS (actualiza posición e histórico). |
 | `GET /api/vehicles/[id]/position` | Público | Histórico de posiciones. |
-| `POST/PATCH /api/companies` | Sesión + admin | Crear o configurar empresas. |
+| `POST/PATCH /api/companies` | Admin de plataforma | Crear o configurar empresas. |
+| `GET /api/admin/overview` | Admin de plataforma | Usuarios y empresas. |
+| `POST/PATCH/DELETE /api/admin/*` | Admin de plataforma | CRUD de usuarios y empresas. |
 | `GET/POST /api/companies/[id]/members` | Sesión + admin | Ver/agregar miembros y roles. |
 | `/api/auth/*` | Público | Proxy de Neon Auth. |
 

@@ -1,4 +1,4 @@
-# Handoff — Logística VMB
+# Handoff — Logística 3D
 
 Documento para el equipo y sus agentes. Explica qué está construido, cómo usarlo,
 qué modelo de datos hay detrás de los dos desafíos y qué conviene hacer después.
@@ -146,9 +146,9 @@ de los desafíos.
 
 ### Seeds
 
-- 3 empresas: Vaca Muerta Build (`vmb`), Andes Energy Services (`andes`) y
+- 3 empresas: 3D (`3d`), Andes Energy Services (`andes`) y
   Patagonia Drilling (`patagonia`).
-- VMB: 5 sitios, 3 vehículos y 24 ítems.
+- 3D: 5 sitios, 3 vehículos y 24 ítems.
 - Andes: 3 sitios, 2 vehículos y 10 ítems (distribución externa · Andreani).
 - Patagonia: 3 sitios, 2 vehículos y 9 ítems (distribución mixta).
 - Cada empresa tiene sus 10 ubicaciones de planta (7 sectores + racks/depósitos).
@@ -162,7 +162,7 @@ de los desafíos.
 - `PATCH /api/companies/[id]` edita distribución, operador, descripción y
   `plan_image_url`.
 - Las páginas viven en `/empresas/[slug]`, `/empresas/[slug]/inventario` y
-  `/empresas/[slug]/mapa`. `/inventario` y `/mapa` redirigen a `vmb`.
+  `/empresas/[slug]/mapa`. `/inventario` y `/mapa` redirigen a `3d`.
 - El mapa permite editar sitios y camiones (`POST`/`PATCH /api/sites` y
   `/api/vehicles`) con sesión. Arrastrar un marcador guarda lat/lng.
 - El plano de referencia se carga como URL (CAD exportado a PNG/SVG). Para upload
@@ -525,7 +525,7 @@ Local (build de producción + `next start`):
 - `PATCH /api/companies/[id]` con sesión → 200 (operador de distribución).
 - `POST /api/items` con sesión → 201; el producto aparece en la tabla de la empresa.
 - `GET /login` → 200.
-- `GET /mapa` → 200 con las 3 patentes (VMB-101/102/103) y sus coordenadas.
+- `GET /mapa` → 200 con las 3 patentes (3D-101/102/103) y sus coordenadas.
 - Toggle de tema presente y script anti-flash en el HTML.
 - `GET /publicar` sin sesión → 307 a `/login`.
 - `GET /publicar` con sesión → 200 y lista pedidos.

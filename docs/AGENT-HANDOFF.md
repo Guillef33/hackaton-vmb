@@ -79,14 +79,14 @@ imperativas más estables.
 ```
 db/schema.sql                     Schema idempotente + seeds multiempresa
 scripts/db-migrate.mjs            Aplica schema con DATABASE_URL_UNPOOLED
-public/plano-vmb.svg              Plano demo para VMB
+public/plano-3d.svg              Plano demo para 3D
 
 src/lib/db.ts                     Pool singleton + attachDatabasePool
 src/lib/companies.ts              Empresas, stats, creación con planta base
 src/lib/members.ts                Roles y membresías por empresa
 src/lib/map.ts                    Sitios y camiones para el mapa
 src/lib/inventory.ts              Ítems, ubicaciones, dashboard, movimientos
-src/lib/orders.ts                 Pedidos (legacy, por ahora VMB)
+src/lib/orders.ts                 Pedidos (legacy, por ahora 3D)
 src/lib/auth/{server,client}.ts   Neon Auth server/browser
 src/lib/shipments.ts              Demo legacy
 
@@ -97,9 +97,9 @@ src/app/empresas/[slug]/page.tsx           Resumen de empresa
 src/app/empresas/[slug]/inventario/page.tsx  Planta 3D + stock
 src/app/empresas/[slug]/mapa/page.tsx      Mapa editable
 src/app/login/page.tsx            Login / registro (soporta ?next=)
-src/app/publicar/page.tsx         Pedidos (legacy, default VMB)
-src/app/mapa/page.tsx             Redirect a /empresas/vmb/mapa
-src/app/inventario/page.tsx       Redirect a /empresas/vmb/inventario
+src/app/publicar/page.tsx         Pedidos (legacy, default 3D)
+src/app/mapa/page.tsx             Redirect a /empresas/3d/mapa
+src/app/inventario/page.tsx       Redirect a /empresas/3d/inventario
 
 src/components/companies/         Cards, header/tabs, settings, create, members
 src/components/inventory/         Escena 3D, plano 2D, panel, tabla, alta/edición
@@ -123,7 +123,7 @@ src/app/api/...                   Auth, companies, sites, vehicles, items,
 - **Todas** las tablas operativas tienen `company_id`:
   `sites`, `vehicles`, `orders`, `deliveries`, `workers`, `shifts`,
   `transfers`, `locations`, `items`, `stock_movements`.
-- `default_company_id()` (SQL) devuelve VMB y se usa como default/backfill.
+- `default_company_id()` (SQL) devuelve 3D y se usa como default/backfill.
 - Unicidad **por empresa**: `sites(company_id, name)`,
   `vehicles(company_id, plate)`, `locations(company_id, code)`.
   `items.sku` es único global.
@@ -154,7 +154,7 @@ reservados para conectar carga/descarga de camiones (pendiente).
 
 ### Seeds
 
-- **VMB**: 5 sitios, 3 vehículos, 24 ítems.
+- **3D**: 5 sitios, 3 vehículos, 24 ítems.
 - **Andes**: 3 sitios, 2 vehículos, 10 ítems, distribución externa (Andreani).
 - **Patagonia**: 3 sitios, 2 vehículos, 9 ítems, distribución mixta.
 - Cada empresa tiene 10 ubicaciones de planta (7 sectores + racks/depósitos).
@@ -198,8 +198,8 @@ reservados para conectar carga/descarga de camiones (pendiente).
 | `/empresas/[slug]/publicar` | Sesión + operador | Pedidos de esa empresa. |
 | `/cuenta` | Sesión | Cambio de contraseña. |
 | `/login` | Público | Ingreso/registro. |
-| `/publicar` | Público | Redirect a `/empresas/vmb/publicar`. |
-| `/mapa`, `/inventario` | Público | Redirect a VMB. |
+| `/publicar` | Público | Redirect a `/empresas/3d/publicar`. |
+| `/mapa`, `/inventario` | Público | Redirect a 3D. |
 
 ### Crear empresa
 
@@ -219,7 +219,7 @@ las 10 ubicaciones estándar, en una transacción. No crea ítems.
 
 `/empresas/[slug]/publicar` requiere sesión y rol operador/admin/owner. El
 `POST /api/orders` exige `company_id`, valida membresía y que el sitio destino
-pertenezca a la empresa. `/publicar` redirige a VMB.
+pertenezca a la empresa. `/publicar` redirige a 3D.
 
 ### Roles
 
@@ -277,7 +277,7 @@ Pendiente: clustering, geocercas, historial de rutas, borrar entidades y GPS rea
 - `inventory-workspace.tsx` — toggle **Vista 3D / Plano 2D**, navegación por
   sector, panel lateral.
 - `floor-plan.tsx` — SVG tipo CAD, clickeable, con `backgroundUrl` opcional.
-- `company.plan_image_url` se muestra como fondo (demo: `/plano-vmb.svg`).
+- `company.plan_image_url` se muestra como fondo (demo: `/plano-3d.svg`).
 - La escena usa los códigos de sector (`REP-01`, `INS-01`, etc.) para mapear
   ubicaciones; los ítems se cargan por `company_id`.
 - Limitación: los 7 sectores son una plantilla; no hay editor de geometría 3D.

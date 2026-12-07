@@ -39,6 +39,17 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  async redirects() {
+    // El tenant histórico VMB pasó a llamarse 3D.
+    return [
+      { source: "/empresas/vmb", destination: "/empresas/3d", permanent: false },
+      {
+        source: "/empresas/vmb/:path*",
+        destination: "/empresas/3d/:path*",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

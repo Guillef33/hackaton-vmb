@@ -5,13 +5,13 @@ const base = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, ""
 
 const publicRoutes = [
   "/",
-  "/empresas/vmb",
-  "/empresas/vmb/inventario",
-  "/empresas/vmb/mapa",
+  "/empresas/3d",
+  "/empresas/3d/inventario",
+  "/empresas/3d/mapa",
   "/empresas/andes",
   "/empresas/andes/mapa",
   "/login",
-  "/plano-vmb.svg",
+  "/plano-3d.svg",
 ];
 
 const guardedRoutes = [
@@ -34,6 +34,9 @@ const guardedRoutes = [
     method: "GET",
     path: "/api/custody/transfers?companyId=00000000-0000-0000-0000-000000000000",
   },
+  { method: "GET", path: "/api/admin/overview" },
+  { method: "POST", path: "/api/admin/users" },
+  { method: "DELETE", path: "/api/admin/companies/00000000-0000-0000-0000-000000000000" },
 ];
 
 let failures = 0;
@@ -90,7 +93,7 @@ async function main() {
 
   // Con PPR la página responde 200 con el shell y redirige en la parte
   // dinámica, así que lo que importa es que no filtre datos.
-  const control = await fetch(`${base}/empresas/vmb/inventario/control`);
+  const control = await fetch(`${base}/empresas/3d/inventario/control`);
   const controlBody = await control.text();
   check(
     "control de stock sin sesión no expone datos",
@@ -99,13 +102,27 @@ async function main() {
     String(control.status),
   );
 
-  const custody = await fetch(`${base}/empresas/vmb/custodia`);
+  const custody = await fetch(`${base}/empresas/3d/custodia`);
   const custodyBody = await custody.text();
   check(
     "custodia sin sesión no expone datos",
     !custodyBody.includes("Quién responde por cada bulto") &&
       !custodyBody.includes("Cadena de custodia"),
     String(custody.status),
+  );
+
+  const oldSlug = await fetch(`${base}/empresas/vmb`, { redirect: "manual" });
+  check(
+    "slug viejo vmb redirige a 3d",
+    oldSlug.status >= 300 && oldSlug.status < 400,
+    String(oldSlug.status),
+  );
+
+  const adminPage = await fetch(`${base}/admin`, { redirect: "manual" });
+  check(
+    "/admin sin sesión redirige a login",
+    adminPage.status >= 300 && adminPage.status < 400,
+    String(adminPage.status),
   );
 
   if (failures > 0) {

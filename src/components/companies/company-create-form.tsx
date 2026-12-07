@@ -3,14 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth/client";
 
 const inputClass =
   "rounded-md border border-black/[.12] bg-transparent px-3 py-2 text-sm outline-none transition-colors focus:border-orange-500 dark:border-white/[.18]";
 
-export default function CompanyCreateForm() {
+export default function CompanyCreateForm({
+  authenticated,
+  canCreate,
+}: {
+  authenticated: boolean;
+  canCreate: boolean;
+}) {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -20,23 +24,36 @@ export default function CompanyCreateForm() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  if (isPending) return null;
-
-  if (!session?.user) {
+  // El estado llega resuelto desde el servidor: nunca mostramos el formulario
+  // a alguien sin sesión, ni siquiera durante la hidratación.
+  if (!authenticated) {
     return (
       <div className="w-full max-w-xs rounded-xl border border-black/[.1] bg-white/70 p-4 backdrop-blur dark:border-white/[.12] dark:bg-zinc-950/70">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
           Nueva empresa
         </p>
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          Sumá otra operación con su planta, stock y distribución.
+          Ingresá con una cuenta habilitada para crear una operación.
         </p>
         <Link
-          href="/login"
+          href="/login?next=/"
           className="mt-3 inline-flex h-8 items-center rounded-md bg-foreground px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-background transition-opacity hover:opacity-85"
         >
           Ingresar
         </Link>
+      </div>
+    );
+  }
+
+  if (!canCreate) {
+    return (
+      <div className="w-full max-w-xs rounded-xl border border-black/[.1] bg-white/70 p-4 backdrop-blur dark:border-white/[.12] dark:bg-zinc-950/70">
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">
+          Nueva empresa
+        </p>
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+          Solo un administrador de plataforma puede crear empresas.
+        </p>
       </div>
     );
   }

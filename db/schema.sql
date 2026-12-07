@@ -15,11 +15,20 @@ create table if not exists shipments (
 create index if not exists shipments_created_at_idx
   on shipments (created_at desc);
 
+-- Renombre de códigos históricos VMB -> 3D.
+update shipments
+   set tracking_code = '3D' || substring(tracking_code from 4)
+ where tracking_code like 'VMB-%'
+   and not exists (
+     select 1 from shipments s2
+      where s2.tracking_code = '3D' || substring(shipments.tracking_code from 4)
+   );
+
 insert into shipments (tracking_code, origin, destination, status, cargo)
 values
-  ('VMB-DEMO001', 'Neuquén', 'Añelo', 'in_transit', 'Repuestos de bombeo'),
-  ('VMB-DEMO002', 'Añelo', 'Rincón de los Sauces', 'pending', 'Herramientas de perforación'),
-  ('VMB-DEMO003', 'Zapala', 'Neuquén', 'delivered', 'Insumos de catering')
+  ('3D-DEMO001', 'Neuquén', 'Añelo', 'in_transit', 'Repuestos de bombeo'),
+  ('3D-DEMO002', 'Añelo', 'Rincón de los Sauces', 'pending', 'Herramientas de perforación'),
+  ('3D-DEMO003', 'Zapala', 'Neuquén', 'delivered', 'Insumos de catering')
 on conflict (tracking_code) do nothing;
 
 -- ---------------------------------------------------------------------------
@@ -42,9 +51,19 @@ create table if not exists companies (
   created_at timestamptz not null default now()
 );
 
+-- Renombre del tenant histórico VMB -> 3D. Corre antes del seed para no
+-- duplicar la empresa en bases existentes.
+do $$
+begin
+  if exists (select 1 from companies where slug = 'vmb')
+     and not exists (select 1 from companies where slug = '3d') then
+    update companies set slug = '3d', name = '3D' where slug = 'vmb';
+  end if;
+end $$;
+
 insert into companies (slug, name, industry, description, distribution_mode, distribution_provider, accent_color)
 values
-  ('vmb', 'Vaca Muerta Build', 'Oil & Gas', 'Operación integral de almacén, flota y entregas en Vaca Muerta.', 'own', 'Flota propia', '#f97316'),
+  ('3d', '3D', 'Oil & Gas', 'Centro de control de operaciones Oil & Gas: planta 3D, stock y flota en un solo lugar.', 'own', '3D', '#f97316'),
   ('andes', 'Andes Energy Services', 'Oil & Gas', 'Servicios de perforación y terminación con distribución tercerizada.', 'external', 'Andreani', '#38bdf8'),
   ('patagonia', 'Patagonia Drilling', 'Oil & Gas', 'Perforación y workover con flota mixta en la cuenca neuquina.', 'hybrid', 'Andreani + flota propia', '#a3e635')
 on conflict (slug) do nothing;
@@ -52,7 +71,7 @@ on conflict (slug) do nothing;
 -- Empresa por defecto para filas históricas y seeds.
 create or replace function default_company_id() returns uuid
 language sql stable
-as $$ select id from companies where slug = 'vmb' $$;
+as $$ select id from companies where slug = '3d' $$;
 
 -- ---------------------------------------------------------------------------
 -- Desafío: reprogramación de entregas ante demoras + cambios de turno
@@ -232,16 +251,24 @@ update sites set lat = -37.389700, lng = -68.920600 where name = 'Rincón de los
 update sites set lat = -38.899200, lng = -70.054400 where name = 'Zapala' and (lat is null or lng is null);
 update sites set lat = -38.934200, lng = -69.230600 where name = 'Cutral Có' and (lat is null or lng is null);
 
+-- Renombre de patentes históricas VMB -> 3D sin chocar con la unique.
+update vehicles set plate = '3D-101'
+ where plate = 'VMB-101' and not exists (select 1 from vehicles where plate = '3D-101');
+update vehicles set plate = '3D-102'
+ where plate = 'VMB-102' and not exists (select 1 from vehicles where plate = '3D-102');
+update vehicles set plate = '3D-103'
+ where plate = 'VMB-103' and not exists (select 1 from vehicles where plate = '3D-103');
+
 insert into vehicles (plate, capacity_tons, current_site_id, status, last_lat, last_lng, last_seen_at)
 values
-  ('VMB-101', 30, (select id from sites where name = 'Neuquén'), 'available', -38.945900, -68.052400, now()),
-  ('VMB-102', 25, (select id from sites where name = 'Añelo'), 'on_route', -38.349800, -68.781200, now()),
-  ('VMB-103', 18, (select id from sites where name = 'Rincón de los Sauces'), 'available', -37.386100, -68.915400, now())
+  ('3D-101', 30, (select id from sites where name = 'Neuquén'), 'available', -38.945900, -68.052400, now()),
+  ('3D-102', 25, (select id from sites where name = 'Añelo'), 'on_route', -38.349800, -68.781200, now()),
+  ('3D-103', 18, (select id from sites where name = 'Rincón de los Sauces'), 'available', -37.386100, -68.915400, now())
 on conflict (company_id, plate) do nothing;
 
-update vehicles set last_lat = -38.945900, last_lng = -68.052400, last_seen_at = now() where plate = 'VMB-101' and last_lat is null;
-update vehicles set last_lat = -38.349800, last_lng = -68.781200, last_seen_at = now() where plate = 'VMB-102' and last_lat is null;
-update vehicles set last_lat = -37.386100, last_lng = -68.915400, last_seen_at = now() where plate = 'VMB-103' and last_lat is null;
+update vehicles set last_lat = -38.945900, last_lng = -68.052400, last_seen_at = now() where plate = '3D-101' and last_lat is null;
+update vehicles set last_lat = -38.349800, last_lng = -68.781200, last_seen_at = now() where plate = '3D-102' and last_lat is null;
+update vehicles set last_lat = -37.386100, last_lng = -68.915400, last_seen_at = now() where plate = '3D-103' and last_lat is null;
 
 insert into orders (
   code, customer, destination_site_id, cargo, required_tons, priority,
@@ -280,7 +307,7 @@ select
   date_trunc('hour', now()) + interval '5 hours',
   120, 'delayed', 'Camión demorado en ruta'
 from orders o, vehicles v
-where o.code = 'PED-001' and v.plate = 'VMB-101'
+where o.code = 'PED-001' and v.plate = '3D-101'
 on conflict (code) do nothing;
 
 insert into deliveries (
@@ -292,7 +319,7 @@ select
   date_trunc('hour', now()) + interval '6 hours',
   0, 'planned'
 from orders o, vehicles v
-where o.code = 'PED-002' and v.plate = 'VMB-102'
+where o.code = 'PED-002' and v.plate = '3D-102'
 on conflict (code) do nothing;
 
 insert into deliveries (
@@ -304,7 +331,7 @@ select
   date_trunc('hour', now()) + interval '28 hours',
   0, 'planned'
 from orders o, vehicles v
-where o.code = 'PED-003' and v.plate = 'VMB-103'
+where o.code = 'PED-003' and v.plate = '3D-103'
 on conflict (code) do nothing;
 
 insert into workers (name, role, home_site_id)
@@ -483,22 +510,22 @@ values
 on conflict (sku) do nothing;
 
 insert into stock_movements (item_id, qty, movement_type, reason, created_by, created_at)
-select i.id, 20, 'in', 'Recepción de proveedor', 'demo@vmb.local', now() - interval '2 days'
+select i.id, 20, 'in', 'Recepción de proveedor', 'demo@3d.local', now() - interval '2 days'
 from items i where i.sku = 'FIL-010'
   and not exists (select 1 from stock_movements where item_id = i.id);
 
 insert into stock_movements (item_id, qty, movement_type, reason, created_by, created_at)
-select i.id, 5, 'out', 'Consumo de mantenimiento', 'demo@vmb.local', now() - interval '1 day'
+select i.id, 5, 'out', 'Consumo de mantenimiento', 'demo@3d.local', now() - interval '1 day'
 from items i where i.sku = 'ROD-6205'
   and not exists (select 1 from stock_movements where item_id = i.id);
 
 insert into stock_movements (item_id, qty, movement_type, reason, created_by, created_at)
-select i.id, 2, 'out', 'Despacho a Añelo', 'demo@vmb.local', now() - interval '6 hours'
+select i.id, 2, 'out', 'Despacho a Añelo', 'demo@3d.local', now() - interval '6 hours'
 from items i where i.sku = 'VAL-002'
   and not exists (select 1 from stock_movements where item_id = i.id);
 
 insert into stock_movements (item_id, qty, movement_type, reason, created_by, created_at)
-select i.id, 10, 'in', 'Reposición de stock', 'demo@vmb.local', now() - interval '2 hours'
+select i.id, 10, 'in', 'Reposición de stock', 'demo@3d.local', now() - interval '2 hours'
 from items i where i.sku = 'EPP-GUA'
   and not exists (select 1 from stock_movements where item_id = i.id);
 
@@ -580,10 +607,10 @@ join locations l on l.company_id = c.id and l.code = v.location_code
 where c.slug = 'patagonia'
 on conflict (sku) do nothing;
 
--- Plano de referencia de ejemplo para la empresa VMB.
+-- Plano de referencia de ejemplo para la empresa 3D.
 update companies
-   set plan_image_url = '/plano-vmb.svg'
- where slug = 'vmb' and plan_image_url is null;
+   set plan_image_url = '/plano-3d.svg'
+ where slug = '3d' and plan_image_url is null;
 
 -- ---------------------------------------------------------------------------
 -- Membresías por empresa y posiciones GPS
@@ -641,7 +668,7 @@ select v.company_id, v.id,
        now() - ((5 - g) * interval '10 minutes')
 from vehicles v
 cross join generate_series(0, 5) as g
-where v.plate = 'VMB-101'
+where v.plate = '3D-101'
   and not exists (select 1 from vehicle_positions p where p.vehicle_id = v.id);
 
 insert into vehicle_positions (company_id, vehicle_id, lat, lng, source, recorded_at)
@@ -862,3 +889,23 @@ create table if not exists custody_events (
 
 create index if not exists custody_events_transfer_idx
   on custody_events (transfer_id, id);
+
+-- ---------------------------------------------------------------------------
+-- Renombre VMB -> 3D y bootstrap del administrador de plataforma
+-- ---------------------------------------------------------------------------
+
+update stock_movements
+   set created_by = 'demo@3d.local'
+ where created_by = 'demo@vmb.local';
+
+update companies
+   set plan_image_url = '/plano-3d.svg'
+ where plan_image_url = '/plano-vmb.svg';
+
+-- El rol de plataforma vive en Neon Auth. `admin` gestiona usuarios y
+-- empresas; `user` es un usuario empresa. Promovemos la cuenta del equipo
+-- una sola vez, si existe.
+update neon_auth."user"
+   set role = 'admin'
+ where email = 'guillef33@gmail.com'
+   and role is distinct from 'admin';

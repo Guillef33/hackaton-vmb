@@ -18,6 +18,7 @@ export default auth.middleware({
     "/api/inventory/counts",
     "/api/units",
     "/api/custody",
+    "/api/admin",
     "/api/sites",
     "/api/vehicles",
     "/api/companies",
