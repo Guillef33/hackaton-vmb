@@ -1190,3 +1190,163 @@ begin
     );
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Viajes, field ticket y standby: el objeto que une el spine
+-- ---------------------------------------------------------------------------
+-- Un viaje es el documento operativo que conecta el gate, el remito, la
+-- custodia y el field ticket. Sin viaje, cada módulo es una isla.
+
+create table if not exists trips (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  code text not null,
+  operator_name text,
+  service_type text,
+  status text not null default 'draft'
+    check (status in ('draft', 'docs_pending', 'ready', 'dispatched', 'received', 'closed', 'disputed')),
+  vehicle_id uuid references vehicles (id),
+  driver_name text,
+  driver_document text,
+  cargo_type text,
+  cargo_description text,
+  qty numeric(12, 3) check (qty is null or qty > 0),
+  unit text not null default 'unidad',
+  origin_site_id uuid references sites (id),
+  destination_site_id uuid references sites (id),
+  dispatch_check_id uuid references dispatch_checks (id),
+  scheduled_for timestamptz,
+  dispatched_at timestamptz,
+  received_at timestamptz,
+  closed_at timestamptz,
+  notes text,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (company_id, code)
+);
+
+alter table trips add column if not exists dispatched_at timestamptz;
+alter table trips add column if not exists received_at timestamptz;
+alter table trips add column if not exists closed_at timestamptz;
+
+create index if not exists trips_company_idx
+  on trips (company_id, created_at desc);
+create index if not exists trips_status_idx
+  on trips (company_id, status);
+
+alter table remitos
+  add column if not exists trip_id uuid references trips (id);
+create index if not exists remitos_trip_idx on remitos (trip_id);
+
+alter table custody_transfers
+  add column if not exists trip_id uuid references trips (id);
+create index if not exists custody_transfers_trip_idx on custody_transfers (trip_id);
+
+-- Override auditado del gate: el resultado original no se reescribe.
+alter table dispatch_checks
+  add column if not exists override_reason text;
+alter table dispatch_checks
+  add column if not exists overridden_by text;
+alter table dispatch_checks
+  add column if not exists overridden_at timestamptz;
+
+create table if not exists field_tickets (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  trip_id uuid not null references trips (id) on delete cascade,
+  code text not null,
+  status text not null default 'draft'
+    check (status in ('draft', 'submitted', 'accepted', 'disputed', 'invoiced')),
+  service_type text,
+  started_at timestamptz,
+  ended_at timestamptz,
+  receiver_name text,
+  receiver_doc text,
+  receiver_role text,
+  photo_data_url text,
+  signature_data_url text,
+  lat numeric(9, 6),
+  lng numeric(9, 6),
+  accuracy_m numeric(8, 2),
+  hash text,
+  notes text,
+  approved_by text,
+  approved_at timestamptz,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (company_id, code)
+);
+
+create index if not exists field_tickets_company_idx
+  on field_tickets (company_id, created_at desc);
+create index if not exists field_tickets_trip_idx
+  on field_tickets (trip_id);
+
+create table if not exists field_ticket_lines (
+  id uuid primary key default gen_random_uuid(),
+  ticket_id uuid not null references field_tickets (id) on delete cascade,
+  description text not null,
+  qty numeric(12, 3) not null check (qty > 0),
+  unit text not null default 'unidad',
+  unit_price numeric(14, 2) not null default 0 check (unit_price >= 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists field_ticket_lines_ticket_idx
+  on field_ticket_lines (ticket_id);
+
+create table if not exists standby_intervals (
+  id uuid primary key default gen_random_uuid(),
+  ticket_id uuid not null references field_tickets (id) on delete cascade,
+  started_at timestamptz not null,
+  ended_at timestamptz not null,
+  minutes integer not null check (minutes > 0),
+  reason text,
+  rate numeric(14, 2) not null default 0 check (rate >= 0),
+  created_at timestamptz not null default now(),
+  check (ended_at > started_at)
+);
+
+create index if not exists standby_intervals_ticket_idx
+  on standby_intervals (ticket_id);
+
+-- Proyección pública del remito para el QR. Vive fuera de RLS a propósito:
+-- solo expone los campos que ya están impresos en el documento de traslado.
+create table if not exists remito_verifications (
+  code text primary key,
+  company_id uuid not null references companies (id) on delete cascade,
+  company_name text not null,
+  company_cuit text,
+  issued_at timestamptz not null,
+  receiver_name text not null,
+  origin text not null,
+  destination text not null,
+  cargo text not null,
+  qty numeric(12, 3) not null,
+  unit text not null,
+  vehicle_plate text,
+  cai text not null,
+  point_of_sale integer not null,
+  number integer not null,
+  status text not null default 'issued',
+  hash text not null,
+  created_at timestamptz not null default now()
+);
+
+-- RLS para las tablas nuevas con company_id.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['trips', 'field_tickets'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('alter table %I force row level security', t);
+    execute format('drop policy if exists %I on %I', t || '_tenant', t);
+    execute format(
+      'create policy %I on %I using (company_id = nullif(current_setting(''app.company_id'', true), '''')::uuid) with check (company_id = nullif(current_setting(''app.company_id'', true), '''')::uuid)',
+      t || '_tenant', t
+    );
+  end loop;
+end $$;

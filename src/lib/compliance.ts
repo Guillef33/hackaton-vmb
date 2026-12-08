@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { createHash } from "node:crypto";
 import { io } from "next/cache";
 import { sql } from "@/lib/db";
 import { deleteObject, putObject } from "@/lib/storage";
@@ -141,6 +142,9 @@ export type DispatchCheckRow = {
   driver_name: string | null;
   cargo_type: string | null;
   checked_by: string | null;
+  override_reason: string | null;
+  overridden_by: string | null;
+  overridden_at: string | null;
   created_at: string;
 };
 
@@ -310,7 +314,10 @@ async function fetchChecks(
 ): Promise<DispatchCheckRow[]> {
   const { rows } = await client.query<CheckQueryRow>(
     `select c.id, c.result, c.reasons, v.plate as vehicle_plate,
-            c.driver_name, c.cargo_type, c.checked_by, c.created_at
+            c.driver_name, c.cargo_type, c.checked_by,
+            c.override_reason, c.overridden_by,
+            c.overridden_at::text as overridden_at,
+            c.created_at
        from dispatch_checks c
        left join vehicles v on v.id = c.vehicle_id
       where c.company_id = $1
@@ -932,6 +939,7 @@ export type IssueRemitoInput = {
   unit?: string;
   vehiclePlate?: string | null;
   driverName?: string | null;
+  tripId?: string | null;
   createdBy: string;
 };
 
@@ -943,6 +951,16 @@ export async function issueRemito(
   }
 
   const remito = await withTenant(input.companyId, async (client) => {
+    if (input.tripId) {
+      const { rowCount } = await client.query(
+        "select 1 from trips where id = $1 and company_id = $2",
+        [input.tripId, input.companyId],
+      );
+      if ((rowCount ?? 0) === 0) {
+        throw new ComplianceError("El viaje no pertenece a la empresa", 404);
+      }
+    }
+
     const { rows: ranges } = await client.query<{
       id: string;
       point_of_sale: number;
@@ -998,17 +1016,15 @@ export async function issueRemito(
       cai,
       number,
       point_of_sale: pointOfSale,
-      company_id: input.companyId,
-      issued_at: new Date().toISOString(),
     });
 
     const { rows } = await client.query<RemitoQueryRow>(
       `insert into remitos
          (company_id, cai_range_id, code, point_of_sale, number, cai,
           receiver_name, receiver_doc, origin, destination, cargo, qty, unit,
-          vehicle_plate, driver_name, status, qr_payload, created_by)
+          vehicle_plate, driver_name, status, qr_payload, created_by, trip_id)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-               $15, 'issued', $16, $17)
+               $15, 'issued', $16, $17, $18)
        returning id, company_id, code, point_of_sale, number, cai, issued_at,
                  receiver_name, receiver_doc, origin, destination, cargo,
                  qty::float8 as qty, unit, vehicle_plate, driver_name, status,
@@ -1031,6 +1047,60 @@ export async function issueRemito(
         input.driverName ?? null,
         qrPayload,
         input.createdBy,
+        input.tripId ?? null,
+      ],
+    );
+
+    const issuedAt = rows[0].issued_at as unknown as Date;
+    const company = await client.query<{ name: string; cuit: string | null }>(
+      "select name, cuit from companies where id = $1",
+      [input.companyId],
+    );
+    const companyName = company.rows[0]?.name ?? "Empresa";
+    const companyCuit = company.rows[0]?.cuit ?? null;
+
+    const publicHash = createHash("sha256")
+      .update(
+        [
+          code,
+          cai,
+          String(pointOfSale),
+          String(number),
+          input.receiverName,
+          input.origin,
+          input.destination,
+          input.cargo,
+          String(input.qty),
+          new Date(issuedAt).toISOString(),
+        ].join("|"),
+      )
+      .digest("hex");
+
+    await client.query(
+      `insert into remito_verifications
+         (code, company_id, company_name, company_cuit, issued_at,
+          receiver_name, origin, destination, cargo, qty, unit, vehicle_plate,
+          cai, point_of_sale, number, status, hash)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+               $15, 'issued', $16)
+       on conflict (code) do nothing`,
+      [
+        code,
+        input.companyId,
+        companyName,
+        companyCuit,
+        issuedAt,
+        input.receiverName,
+        input.origin,
+        input.destination,
+        input.cargo,
+        input.qty,
+        input.unit ?? "unidad",
+        input.vehiclePlate ?? null,
+        cai,
+        pointOfSale,
+        number,
+        publicHash,
       ],
     );
 

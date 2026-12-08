@@ -77,6 +77,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "`qty` inválido" }, { status: 400 });
   }
 
+  const tripId = typeof value.trip_id === "string" ? value.trip_id : "";
+  if (tripId !== "" && !isUuid(tripId)) {
+    return Response.json({ error: "`trip_id` inválido" }, { status: 400 });
+  }
+
   try {
     const remito = await issueRemito({
       companyId,
@@ -102,6 +107,7 @@ export async function POST(request: Request) {
         typeof value.driver_name === "string" && value.driver_name.trim() !== ""
           ? value.driver_name.trim()
           : null,
+      tripId: tripId !== "" ? tripId : null,
       createdBy: session.user.email,
     });
 
