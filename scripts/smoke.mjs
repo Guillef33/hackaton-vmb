@@ -67,6 +67,22 @@ const guardedRoutes = [
   },
   {
     method: "GET",
+    path: "/api/trips?companyId=00000000-0000-0000-0000-000000000000",
+  },
+  {
+    method: "POST",
+    path: "/api/trips",
+  },
+  {
+    method: "POST",
+    path: "/api/field-tickets",
+  },
+  {
+    method: "PATCH",
+    path: "/api/compliance/gate/00000000-0000-0000-0000-000000000000",
+  },
+  {
+    method: "GET",
     path: "/api/files/00000000-0000-0000-0000-000000000000?companyId=00000000-0000-0000-0000-000000000000",
   },
   { method: "POST", path: "/api/custody/transfers" },
@@ -153,6 +169,24 @@ async function main() {
     !custodyBody.includes("Quién responde por cada bulto") &&
       !custodyBody.includes("Cadena de custodia"),
     String(custody.status),
+  );
+
+  const trips = await fetch(`${base}/empresas/3d/viajes`);
+  const tripsBody = await trips.text();
+  check(
+    "viajes sin sesión no expone datos",
+    !tripsBody.includes("Un viaje, toda la evidencia") &&
+      !tripsBody.includes("Documentación pendiente"),
+    String(trips.status),
+  );
+
+  const verifyRemito = await fetch(`${base}/v/R-1-00000001`, {
+    redirect: "manual",
+  });
+  check(
+    "verificación pública no redirige a login",
+    verifyRemito.status === 200 || verifyRemito.status === 404,
+    String(verifyRemito.status),
   );
 
   const oldSlug = await fetch(`${base}/empresas/vmb`, { redirect: "manual" });

@@ -24,6 +24,7 @@ neon link --org-id <org-id> --project-id <project-id> --branch main
 neon deploy                    # provisiona Postgres + Neon Auth y trae envs
 # Agregar NEON_AUTH_COOKIE_SECRET a .env.local (openssl rand -base64 32)
 npm run db:migrate             # crea tablas y carga datos de ejemplo
+npm run db:seed-demo           # datos de demo: legajo, viajes, remitos y field tickets
 npm run dev
 ```
 
@@ -37,6 +38,7 @@ npm run build
 npm run lint
 BASE_URL=http://localhost:3000 npm run smoke
 npm run db:migrate
+npm run db:seed-demo
 ```
 
 Roles por empresa: `owner`, `admin`, `operator`, `viewer`. El creador queda como
@@ -61,6 +63,20 @@ owner; los miembros se agregan por email desde el resumen de la empresa.
 - `docs/BACKLOG-COMPLIANCE-NEUQUEN.md` — backlog por categorías y dependencias.
 - `docs/SPRINT-1-COMPLIANCE.md` — implementación del primer sprint.
 
+## Demo
+
+El seed de demo (`npm run db:seed-demo`) carga sobre la empresa `3d` los cuatro
+estados que hay que mostrar:
+
+| Viaje | Estado | Qué muestra |
+| --- | --- | --- |
+| `V-0001` | Cerrado | Gate listo, remito con CAI, field ticket conformado con 2 h de espera. |
+| `V-0002` | Documentación pendiente | RTO y licencia vencidas: el gate bloquea. |
+| `V-0003` | Listo | Advertencia por F931 por vencer. |
+| `V-0004` | Despachado | Excepción auditada, custodia en tránsito y field ticket pendiente. |
+
+Recorrido sugerido: `/empresas/3d/viajes` → `V-0004` → `barrera` → remito → QR.
+
 ## Rutas
 
 | Ruta | Acceso | Qué hace |
@@ -71,6 +87,10 @@ owner; los miembros se agregan por email desde el resumen de la empresa.
 | `/empresas/[slug]/inventario/control` | Sesión + membresía | Saldos, conteos y series. |
 | `/empresas/[slug]/custodia` | Sesión + membresía | Transferencias y cadena de custodia. |
 | `/empresas/[slug]/cumplimiento` | Sesión + membresía | Legajo documental, requisitos, gate de despacho y remitos. |
+| `/empresas/[slug]/viajes` | Sesión + membresía | Viajes con su estado de despacho y cobro. |
+| `/empresas/[slug]/viajes/[id]` | Sesión + membresía | Expediente del viaje: gate, remito, custodia, field ticket y línea de tiempo. |
+| `/empresas/[slug]/barrera` | Sesión + membresía | Modo barrera: semáforo, excepción auditada y alta de viaje. |
+| `/v/[code]` | Público | Verificación del remito por QR, sin sesión. |
 | `/empresas/[slug]/remitos/[id]` | Sesión + membresía | Remito digital imprimible con QR y CAI. |
 | `/empresas/[slug]/mapa` | Público | Sitios, camiones y recorridos; editable con sesión. |
 | `/empresas/[slug]/publicar` | Sesión + operador | Publicar pedidos de esa empresa. |
@@ -86,6 +106,11 @@ owner; los miembros se agregan por email desde el resumen de la empresa.
 | `PATCH/DELETE /api/compliance/documents/[id]` | Sesión + operador | Verificar o eliminar un documento. |
 | `GET/POST /api/compliance/requirements` | Sesión + membresía / operador | Listar o crear requisitos. |
 | `GET/POST /api/compliance/gate` | Sesión + membresía | Evaluar despacho y ver últimos controles. |
+| `PATCH /api/compliance/gate/[id]` | Sesión + operador | Registrar una excepción auditada sobre un despacho bloqueado. |
+| `GET/POST /api/trips` | Sesión + membresía / operador | Listar o crear viajes. |
+| `GET/PATCH /api/trips/[id]` | Sesión + membresía / operador | Detalle y transiciones de estado del viaje. |
+| `POST /api/field-tickets` | Sesión + operador | Presentar un field ticket con ítems, espera y evidencia. |
+| `PATCH /api/field-tickets/[id]` | Sesión + operador | Conformar, observar o marcar facturado. |
 | `GET/POST /api/remitos` | Sesión + membresía / operador | Listar o emitir remitos contra un rango de CAI. |
 | `GET /api/remitos/[id]` | Sesión + membresía | Detalle de un remito. |
 | `GET /api/files/[id]?companyId=...` | Sesión + membresía | Descargar evidencia documental. |
