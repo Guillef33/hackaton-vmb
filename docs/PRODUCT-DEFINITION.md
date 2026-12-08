@@ -40,6 +40,40 @@ El comprador de Vaca Muerta no paga por "ver el stock". Paga por tres resultados
 
 El objeto de valor es el **legajo digital** de la empresa, el chofer, el vehículo y la carga, más el **gate** que decide si el viaje sale. El inventario sigue existiendo, pero es un módulo de soporte, no el centro.
 
+### 2.1 Por qué un producto de logística se explica con facturas
+
+Un albañil no cobra por poner ladrillos: cobra cuando el director de obra le firma el certificado de avance. Si nadie firma, la pared existe pero la plata no.
+
+En Vaca Muerta pasa lo mismo. El proveedor hace el trabajo — lleva el material, descarga, espera, se retira — y para cobrar necesita dos cosas:
+
+1. Que el cliente le certifique el avance de obra (el "Habilita").
+2. Que la factura no tenga observaciones documentales.
+
+Eso lo produce la operación logística: el remito, la firma de quien recibió, la foto de la descarga, la hora de entrada y salida, el intervalo de espera. Es logística, y a la vez es la prueba que destraba el pago.
+
+**El error de lectura es creer que hablamos de facturación.** No hablamos de emitir facturas. Hablamos de la evidencia que la operación produce y que hace que una factura sea aceptada.
+
+| Sí hacemos | No hacemos |
+|---|---|
+| Producir la evidencia de que el viaje ocurrió y se recibió | Emitir la factura fiscal del cliente |
+| Que esa evidencia sea aceptable para habilitar el pago | Cobrar, pagar fletes ni mover dinero |
+| Remito digital con CAI del tenant (obligación legal) | Ser un ERP contable |
+| Medir standby para que se facture | Reemplazar el sistema de facturación |
+
+La cadena completa es:
+
+```text
+viaje → evidencia → certificación → factura aceptada → cobro
+```
+
+El producto **se opera** en la logística y **se vende** desde el cobro. No son dos productos: es el mismo producto contado desde el resultado en vez de desde la función. Si le vendemos "ordeno tu stock", la respuesta es "ya tengo un Excel". Si le vendemos "te destrabo el cobro", el cliente escucha.
+
+### 2.2 Consecuencia para el producto y para la demo
+
+- La primera pantalla que ve un comprador no es un dashboard de inventario: es un **expediente de viaje con su estado de cobro**.
+- Ninguna feature entra si no mejora la evidencia, la certificación o el cobro. El inventario, el mapa y el 3D son soporte.
+- Una demo que muestra cuatro módulos sueltos no vende. Una demo que cuenta **un viaje de punta a punta** — bloqueo, excepción, remito, recepción, field ticket, expediente — vende sola.
+
 ---
 
 ## 3. El spine del producto
