@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "", label: "Resumen" },
-  { href: "/inventario", label: "Planta 3D" },
-  { href: "/custodia", label: "Custodia" },
+  { href: "/viajes", label: "Viajes" },
   { href: "/cumplimiento", label: "Cumplimiento" },
+  { href: "/custodia", label: "Custodia" },
+  { href: "/inventario", label: "Planta 3D" },
   { href: "/publicar", label: "Pedidos" },
   { href: "/mapa", label: "Mapa" },
 ];

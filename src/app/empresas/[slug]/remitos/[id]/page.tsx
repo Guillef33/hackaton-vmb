@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { io } from "next/cache";
 import QRCode from "qrcode";
 import { auth } from "@/lib/auth/server";
@@ -52,7 +53,15 @@ async function RemitoContent({
   const remito = await getRemito(company.id, id);
   if (!remito) notFound();
 
-  const qr = await QRCode.toDataURL(remito.qr_payload, {
+  const requestHeaders = await headers();
+  const host =
+    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "";
+  const proto = requestHeaders.get("x-forwarded-proto") ?? "http";
+  const verifyUrl = host
+    ? `${proto}://${host}/v/${encodeURIComponent(remito.code)}`
+    : remito.qr_payload;
+
+  const qr = await QRCode.toDataURL(verifyUrl, {
     margin: 1,
     width: 220,
     errorCorrectionLevel: "M",
@@ -172,8 +181,8 @@ async function RemitoContent({
                 por al menos dos años.
               </p>
               <p className="mt-2">
-                Verificación: el código QR contiene el identificador del
-                remito, el CAI y el punto de venta.
+                Escaneá el código QR para verificar el documento en línea.
+                Contiene el número de remito, el CAI y el punto de venta.
               </p>
             </div>
             <div className="text-center">

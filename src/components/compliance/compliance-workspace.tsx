@@ -115,6 +115,8 @@ export default function ComplianceWorkspace({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [overrideCheckId, setOverrideCheckId] = useState<string | null>(null);
+  const [overrideReason, setOverrideReason] = useState("");
 
   const defaultDocType =
     documentTypes.find((type) => type.code === "ride") ?? documentTypes[0];
@@ -367,8 +369,31 @@ export default function ComplianceWorkspace({
     await refresh("Documento verificado.");
   }
 
-  async function deleteDocument(id: string) {
-    if (!window.confirm("¿Eliminar este documento del legajo?")) return;
+  async function submitOverride(checkId: string) {
+    resetMessages();
+    setBusy(checkId);
+
+    const response = await fetch(`/api/compliance/gate/${checkId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company_id: companyId, reason: overrideReason }),
+    });
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    setBusy(null);
+
+    if (!response.ok) {
+      setError(payload?.error ?? "No se pudo registrar la excepción.");
+      return;
+    }
+
+    setOverrideCheckId(null);
+    setOverrideReason("");
+    await refresh("Excepción registrada y auditada.");
+  }
+
+  async function deleteDocument(id: string) {    if (!window.confirm("¿Eliminar este documento del legajo?")) return;
     resetMessages();
     setBusy(id);
     const response = await fetch(
@@ -1037,25 +1062,90 @@ export default function ComplianceWorkspace({
                   checks.map((check) => (
                     <li
                       key={check.id}
-                      className="flex items-center justify-between gap-3 rounded-md border border-black/[.06] px-3 py-2 text-xs dark:border-white/[.08]"
+                      className="flex flex-col gap-2 rounded-md border border-black/[.06] px-3 py-2 text-xs dark:border-white/[.08]"
                     >
-                      <div>
-                        <p className="font-medium">
-                          {check.vehicle_plate ?? "Sin vehículo"} ·{" "}
-                          {check.driver_name ?? "Sin chofer"}
-                        </p>
-                        <p className="text-zinc-500">
-                          {check.cargo_type ?? "Sin carga"} ·{" "}
-                          {formatDateTime(check.created_at)}
-                        </p>
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="font-medium">
+                            {check.vehicle_plate ?? "Sin vehículo"} ·{" "}
+                            {check.driver_name ?? "Sin chofer"}
+                          </p>
+                          <p className="text-zinc-500">
+                            {check.cargo_type ?? "Sin carga"} ·{" "}
+                            {formatDateTime(check.created_at)}
+                          </p>
+                        </div>
+                        <span
+                          className={`rounded-full px-2 py-1 font-mono text-[10px] uppercase ${
+                            check.override_reason
+                              ? GATE_STYLE.warning
+                              : GATE_STYLE[check.result]
+                          }`}
+                        >
+                          {check.override_reason ? "override" : check.result}
+                        </span>
                       </div>
-                      <span
-                        className={`rounded-full px-2 py-1 font-mono text-[10px] uppercase ${
-                          GATE_STYLE[check.result]
-                        }`}
-                      >
-                        {check.result}
-                      </span>
+
+                      {check.override_reason ? (
+                        <p className="rounded-md border border-amber-500/30 bg-amber-500/[.08] px-2 py-1 text-[11px] text-amber-800 dark:text-amber-300">
+                          Excepción de {check.overridden_by ?? "—"}:{" "}
+                          {check.override_reason}
+                        </p>
+                      ) : (
+                        check.result === "blocked" &&
+                        editable && (
+                          <div className="flex flex-col gap-2">
+                            {overrideCheckId === check.id ? (
+                              <>
+                                <textarea
+                                  className={`${inputClass} min-h-16`}
+                                  value={overrideReason}
+                                  onChange={(event) =>
+                                    setOverrideReason(event.target.value)
+                                  }
+                                  placeholder="Motivo de la excepción (mínimo 10 caracteres)"
+                                />
+                                <div className="flex gap-3">
+                                  <button
+                                    type="button"
+                                    onClick={() => submitOverride(check.id)}
+                                    disabled={
+                                      busy === check.id ||
+                                      overrideReason.trim().length < 10
+                                    }
+                                    className="text-amber-700 hover:underline disabled:opacity-50 dark:text-amber-400"
+                                  >
+                                    {busy === check.id
+                                      ? "Registrando..."
+                                      : "Confirmar excepción"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOverrideCheckId(null);
+                                      setOverrideReason("");
+                                    }}
+                                    className="text-zinc-500 hover:underline"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOverrideCheckId(check.id);
+                                  setOverrideReason("");
+                                }}
+                                className="self-start text-amber-700 hover:underline dark:text-amber-400"
+                              >
+                                Autorizar excepción
+                              </button>
+                            )}
+                          </div>
+                        )
+                      )}
                     </li>
                   ))
                 )}
