@@ -8,9 +8,12 @@
 | Alcance | Cuenca Neuquina / Vaca Muerta. Argentina |
 | Fecha | 8 de diciembre de 2026 |
 | Base | `docs/MEMO-COMPLIANCE-NEUQUEN-2026.md`, `docs/PRODUCT-DEFINITION.md`, prensa sectorial oct-nov 2026 |
-| Estado | Hipótesis de trabajo. No es un plan aprobado ni un dictamen legal |
+| Estado | **Propuesta para discusión. No es un plan aprobado ni un dictamen legal** |
+| Relación con el repositorio | Depende de la decisión pendiente del **Anexo A** de `docs/PRODUCT-DEFINITION.md` |
 
 > **Regla de lectura:** este documento separa **hechos con fuente** de **hipótesis a validar**. Todo número de mercado está citado. Todo número de precio o de ROI es una hipótesis que Matías debe contrastar con casos reales antes de que se convierta en compromiso comercial.
+>
+> **Alcance de la propuesta:** Matías y Javier no participaron de la elaboración de este documento. Cada recomendación —segmentación, beachhead, moats, precios— es una opción para que analicen, no una decisión del equipo. La decisión se registra en el Anexo A de la definición de producto.
 
 ---
 

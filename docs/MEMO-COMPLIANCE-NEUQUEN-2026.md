@@ -25,6 +25,8 @@ El sistema actual resuelve bien una parte del problema: ledger de doble entrada,
 
 La diferencia entre un WMS genérico y un producto neuquino es una **capa de cumplimiento**: requisitos, evidencia, bloqueo y registro de excepciones. Esa capa es el producto, no un módulo accesorio.
 
+> **Nota de estado:** esta conclusión es una **propuesta de producto**, no una decisión del equipo. Matías y Javier no la discutieron todavía. Las opciones y los tradeoffs están en el Anexo A de `docs/PRODUCT-DEFINITION.md`.
+
 El checklist que revisamos tiene buena dirección, pero contiene **tres errores duros** y **un error de modelo**:
 
 - **RUTA**: eliminada por Decreto 1109/2024. No existe más.
