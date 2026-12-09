@@ -2,6 +2,10 @@
 
 ## Demo desde el teléfono y VPS
 
+La página principal **https://trazapozo.tech/** proyecta los pedidos recibidos y sus confirmaciones de voz en vivo. El teléfono usa **https://trazapozo.tech/voz/**. Ambos leen el mismo escenario de presentación. Ver el [guion de dos intervenciones](../docs/DEMO-VOZ-PRESENTACION.md).
+
+Después de activar el micrófono una vez, decir **«OK TrazaX, requiero cuatro kits de contención doce y dos eslingas tres para Loma Campana, urgente»** y luego **«Sí, confirmo el pedido»**. El navegador continúa escuchando la frase de activación mientras la página permanece abierta; las confirmaciones y correcciones se aceptan durante el turno, sin repetirla.
+
 La versión web se publica en **`https://trazapozo.tech/voz/`**. Utiliza reconocimiento de voz en español y síntesis del navegador; **no requiere tener creado un agente de ElevenLabs**. El teléfono envía el texto reconocido al backend de la VPS, que valida el dataset y devuelve disponibilidad, borrador, confirmación y plan de preparación. El navegador lee `mensaje_voz` y vuelve a escuchar al terminar.
 
 1. Abrir `/voz/` en Chrome del teléfono.

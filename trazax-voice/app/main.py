@@ -29,6 +29,7 @@ from .engine import Engine, envelope
 from .resolver import normalize, parse_int, words_to_numbers
 from .store import Store
 from .conversation import Conversation
+from .presentation import snapshot as presentation_snapshot
 
 log = logging.getLogger("trazax")
 ROOT = Path(__file__).resolve().parents[1]
@@ -249,6 +250,25 @@ def voice_script():
     return FileResponse(ROOT / "web/app.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/wake-word.mjs")
+def wake_word_script():
+    return FileResponse(ROOT / "web/wake-word.mjs", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/presentation")
+def presentation_state():
+    # Vista deliberadamente compartida para el unico operario del demo sintetico.
+    return JSONResponse(presentation_snapshot(engine), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/presentation/start")
+def presentation_start(request: Request):
+    _session(request)
+    with engine.store.lock:
+        engine.store.start_presentation()
+        return JSONResponse(presentation_snapshot(engine), headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/session")
 def voice_session(request: Request):
     _same_origin(request)
@@ -271,6 +291,7 @@ def voice_session(request: Request):
 class VoiceMessage(BaseModel):
     texto: str = Field(min_length=1, max_length=500)
     request_id: str = Field(min_length=8, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    canal: Literal["voz", "texto", "ejemplo", "boton"] = "texto"
 
 
 @app.post("/api/message")
@@ -278,7 +299,7 @@ def voice_message(req: VoiceMessage, request: Request):
     session_id = _session(request)
     _rate_limit("message:" + session_id, 40)
     try:
-        result = Conversation(engine).message(session_id, req.request_id, req.texto.strip())
+        result = Conversation(engine).message(session_id, req.request_id, req.texto.strip(), req.canal)
     except Exception:
         log.exception("fallo de conversacion web")
         result = envelope(False, "error_interno", "Se cortó la consulta. Probá de nuevo en un momento.", "reintentar")

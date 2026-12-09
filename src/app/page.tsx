@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DC_COMPANY_SLUG, getDcState } from "@/lib/distribution-center";
 import DcConsole from "@/components/dc/dc-console";
+import VoicePresentation from "@/components/dc/voice-presentation";
 
 export const metadata: Metadata = {
-  title: "Centro de distribución · Demo",
+  title: "TrazaX · Pedidos por voz en vivo",
   description:
-    "Recepción multicanal, consolidación de pedidos y packing automático en un solo flujo.",
+    "Pedidos por voz desde el teléfono, stock y confirmación en vivo en la pantalla principal.",
 };
 
 function PageSkeleton() {
@@ -33,9 +34,13 @@ async function DcContent() {
 export default function HomePage() {
   return (
     <main className="flex flex-1 flex-col">
-      <Suspense fallback={<PageSkeleton />}>
-        <DcContent />
-      </Suspense>
+      <VoicePresentation />
+      <details className="mx-auto w-full max-w-7xl px-6 py-8">
+        <summary className="cursor-pointer text-sm font-semibold text-zinc-500">Ver centro de distribución multicanal y planta 3D</summary>
+        <Suspense fallback={<PageSkeleton />}>
+          <DcContent />
+        </Suspense>
+      </details>
     </main>
   );
 }

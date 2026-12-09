@@ -1,9 +1,15 @@
 "use strict";
+import { extractWake, acceptsSpeech, normalizedSpeech } from "./wake-word.mjs";
 const $ = (id) => document.getElementById(id);
 const api = (path) => new URL(`./api/${path}`, window.location.href).toString();
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition, active = false, busy = false, speaking = false, lastResponse = null, restartTimer, voiceFailures = 0;
 let speechStarted = false, lastUtterance;
+let followupUntil = 0;
+
+function idleStatus() {
+  status(Date.now() < followupUntil ? "Te escucho. Podés confirmar o corregir el pedido." : "En espera. Decí «OK TrazaX».", true);
+}
 
 function status(message, listening = false) {
   $("status").replaceChildren();
@@ -14,7 +20,7 @@ function status(message, listening = false) {
 
 function controls() {
   $("start").disabled = busy;
-  $("start").textContent = active ? "Escuchando · continuar" : "Iniciar conversación";
+  $("start").textContent = active ? "OK TrazaX · activado" : "Activar manos libres";
   $("stop").disabled = !active && !speaking;
   $("confirm").disabled = busy || lastResponse?.siguiente_paso !== "pedir_confirmacion";
   $("picked").disabled = busy || !["confirmado", "en_picking"].includes(lastResponse?.estado);
@@ -28,7 +34,7 @@ function scheduleListen(delay = 500) {
 
 function listen() {
   if (!active || busy || speaking || !recognition) return;
-  try { recognition.start(); status("Te escucho. Decime qué necesitás.", true); }
+  try { recognition.start(); idleStatus(); }
   catch (error) { if (error.name !== "InvalidStateError") { $("notice").textContent = "Tocá iniciar para retomar el micrófono."; active = false; controls(); } }
 }
 
@@ -44,7 +50,7 @@ function say(message) {
   const spanish = voices.find((v) => /es[-_]AR/i.test(v.lang)) || voices.find((v) => /^es/i.test(v.lang));
   if (spanish) utterance.voice = spanish;
   utterance.onstart = () => { speechStarted = true; status("Traza te responde…"); };
-  const finish = () => { speaking = false; controls(); if (active) scheduleListen(700); else status("Listo. Podés iniciar o hacer otra consulta."); };
+  const finish = () => { if (lastUtterance !== utterance) return; speaking = false; controls(); if (active) { idleStatus(); scheduleListen(700); } else status("Listo. Podés activar el micrófono o hacer otra consulta."); };
   utterance.onend = finish;
   utterance.onerror = (event) => { if (event.error !== "interrupted" && event.error !== "canceled") $("notice").textContent = "No salió el audio. La respuesta queda en pantalla; tocá Repetir."; finish(); };
   speechSynthesis.speak(utterance);
@@ -53,6 +59,7 @@ function say(message) {
 
 function render(data) {
   lastResponse = data; $("answer").textContent = data.mensaje_voz || "No se recibió una respuesta.";
+  followupUntil = ["completado", "cancelado", "pausa"].includes(data.estado) ? 0 : Date.now() + 90000;
   const order = data.pedido;
   $("plan-card").hidden = !order;
   $("plan").replaceChildren();
@@ -83,13 +90,13 @@ function history(text, answer) {
   while ($("history").children.length > 12) $("history").lastChild.remove();
 }
 
-async function send(text) {
+async function send(text, canal = "texto") {
   text = text.trim();
   if (!text || busy) return;
   busy = true; speaking = false; clearTimeout(restartTimer); recognition?.abort(); speechSynthesis?.cancel();
   $("heard").textContent = text; $("notice").textContent = ""; status("Verificando stock y pedido en el servidor…"); controls();
   const requestId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const body = JSON.stringify({ texto: text, request_id: requestId });
+  const body = JSON.stringify({ texto: text, request_id: requestId, canal });
   try {
     const request = () => fetch(api("message"), { method: "POST", headers: { "Content-Type": "application/json" }, body, credentials: "same-origin", signal: AbortSignal.timeout(20000) });
     let response;
@@ -118,7 +125,15 @@ if (SpeechRecognition && window.isSecureContext) {
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const text = event.results[i][0].transcript;
-      if (event.results[i].isFinal && !busy && !speaking) { voiceFailures = 0; send(text); return; }
+      if (event.results[i].isFinal && !busy && !speaking) {
+        voiceFailures = 0;
+        if (!acceptsSpeech(text, followupUntil)) { idleStatus(); return; }
+        const wake = extractWake(text);
+        if (wake.detected) followupUntil = Date.now() + 90000;
+        if (wake.detected && !wake.command) { $("heard").textContent = text; say("Te escucho. ¿Qué productos necesitás?"); return; }
+        if (["gracias", "silencio", "espera"].includes(normalizedSpeech(text))) { followupUntil = 0; say("Dale. Quedo esperando OK TrazaX."); return; }
+        send(text, "voz"); return;
+      }
       interim += text;
     }
     if (interim) $("heard").textContent = interim;
@@ -130,23 +145,31 @@ if (SpeechRecognition && window.isSecureContext) {
       active = false; $("notice").textContent = "Permití el micrófono de este sitio y tocá Iniciar conversación.";
     } else if (event.error === "network") {
       active = false; $("notice").textContent = "El servicio de reconocimiento de voz no respondió. Revisá la conexión del teléfono o probá escribir el pedido.";
+    } else if (event.error === "no-speech") {
+      idleStatus(); // Seguir esperando la palabra de activacion, sin mas toques.
     } else if (++voiceFailures >= 6) {
-      active = false; $("notice").textContent = "No recibí voz. Tocá Iniciar cuando estés listo.";
+      active = false; $("notice").textContent = "El micrófono se interrumpió. Tocá Activar manos libres para retomar.";
     }
     controls();
   };
 } else $("notice").textContent = "Para voz abrí esta página en Chrome con HTTPS. También podés escribir una prueba.";
 
 $("start").onclick = async () => {
-  $("notice").textContent = ""; active = true; voiceFailures = 0;
+  $("notice").textContent = ""; active = true; voiceFailures = 0; followupUntil = 0;
   try { const wake = await navigator.wakeLock?.request("screen"); window.trazaxWakeLock = wake; } catch (_) {}
   if (!recognition) { active = false; $("text").closest("details").open = true; $("text").focus(); controls(); return; }
   speechSynthesis?.cancel(); speaking = false; listen(); controls();
 };
 $("stop").onclick = () => { active = false; clearTimeout(restartTimer); recognition?.abort(); speechSynthesis?.cancel(); speaking = false; window.trazaxWakeLock?.release(); status("Conversación detenida."); controls(); };
-$("confirm").onclick = () => send("confirmo");
-$("picked").onclick = () => send("listo");
+$("confirm").onclick = () => send("confirmo", "boton");
+$("picked").onclick = () => send("listo", "boton");
 $("repeat").onclick = () => { if (lastResponse) say(lastResponse.mensaje_voz); };
 $("text-form").onsubmit = (event) => { event.preventDefault(); send($("text").value); $("text").value = ""; };
-document.querySelectorAll("[data-example]").forEach((button) => { button.onclick = () => send(button.dataset.example); });
+document.querySelectorAll("[data-example]").forEach((button) => { button.onclick = () => send(button.dataset.example, "ejemplo"); });
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "visible" && active) {
+    try { window.trazaxWakeLock = await navigator.wakeLock?.request("screen"); } catch (_) {}
+    scheduleListen();
+  }
+});
 session().catch((error) => { $("notice").textContent = error.message; status("Sin conexión con el depósito."); });

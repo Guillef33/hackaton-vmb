@@ -16,7 +16,7 @@ class Conversation:
     def __init__(self, engine: Engine):
         self.engine = engine
 
-    def message(self, session_id: str, request_id: str, text: str) -> dict:
+    def message(self, session_id: str, request_id: str, text: str, canal: str = "texto") -> dict:
         e, store = self.engine, self.engine.store
         with store.lock:
             previous = store.cached_request(session_id, request_id)
@@ -26,18 +26,23 @@ class Conversation:
                 return json.loads(previous["response"])
             last = store.conversation(session_id)
             result = self._dispatch("web:" + session_id, text, last)
+            if result.get("estado") == "confirmado":
+                result["mensaje_voz"] = "Operación registrada en la pantalla principal. " + result["mensaje_voz"]
             if result.get("pedido"):
                 oid = result["pedido"]["pedido_id"]
                 result["datos"]["plan_preparacion"] = e.preparation_plan(oid)
-            result["datos"].update(origen="vps_dataset", modo_voz="navegador", datos_simulados=True)
+            result["datos"].update(origen="vps_dataset", modo_voz="navegador", datos_simulados=True, canal=canal)
             store.save_conversation(session_id, result)
             store.cache_request(session_id, request_id, text, result)
-            store.log("voz_web", (result.get("pedido") or {}).get("pedido_id"), {"texto": text, "conversation_id": session_id}, result)
+            store.log("voz_web", (result.get("pedido") or {}).get("pedido_id"), {"texto": text, "conversation_id": session_id, "canal": canal}, result)
             return result
 
     def _dispatch(self, conv, text, last):
         e = self.engine
         n = words_to_numbers(normalize(text))
+        n = re.sub(r"^(?:okay|okey|okei|ok|o k)\s*(?:trazax|trazacs|trazas|trasax|traza(?: equis| ex| x)?)\b\s*", "", n).strip()
+        if not n:
+            return envelope(True, "escuchando", "Te escucho. ¿Qué productos necesitás?", "escuchar")
         order = e.store.find_open_order(conv, None)
         context = (None, conv, None)
         if re.fullmatch(r"(?:ayuda|hola|que puedo pedir|iniciar|empezar)", n):
@@ -63,7 +68,7 @@ class Conversation:
                 if found is None:
                     return envelope(False, "falta_cantidad", "¿Cuántas unidades encontraste?", "pedir_aclaracion")
                 return e.picking(*context, "faltante", found)
-        confirmation = n in {"si", "si confirma", "si confirmo", "confirmo", "confirmar", "confirma", "dale", "mandale", "de acuerdo"}
+        confirmation = n in {"si", "si confirma", "si confirmo", "confirmo", "confirmar", "confirma", "dale", "mandale", "de acuerdo"} or bool(re.fullmatch(r"(?:si )?(?:confirmo|confirma|confirmar|confirmame)(?: el| este| ese)? pedido", n))
         if confirmation:
             if not order:
                 return envelope(False, "confirmacion_pendiente", "Primero definamos los productos y cantidades del pedido.", "pedir_aclaracion", pedido=last.get("pedido"), pendientes=last.get("pendientes", []))
@@ -98,7 +103,7 @@ class Conversation:
             return envelope(False, "correccion_ambigua", "Decime qué producto y qué cantidad querés cambiar.", "pedir_aclaracion", pedido=e._order_view(order["order_id"]))
         if re.search(r"^(hay|tenemos|cuanto|cuanta|cuantos|cuantas|donde|stock|consulta|consultar|decime si)", n):
             return e.stock_query(n)
-        cleaned = re.sub(r"^(?:necesito|quiero|armame|preparame|prepara|solicito|pedi|pedido de|crear pedido|crea un pedido de)\s+", "", n)
+        cleaned = re.sub(r"^(?:necesito|requiero|quiero|armame|preparame|prepara|solicito|pedi|pedido de|crear pedido|crea un pedido de)\s+", "", n)
         priority = "urgente" if re.search(r"\b(urgente|critico|critica|parada)\b", cleaned) else "alta" if "prioridad alta" in cleaned else "normal"
         cleaned = re.sub(r"\b(?:prioridad (?:alta|normal)|urgente|critico|critica)\b", "", cleaned).strip()
         destination = None

@@ -54,6 +54,11 @@ CREATE TABLE IF NOT EXISTS web_requests (
     response TEXT NOT NULL, created_at TEXT NOT NULL,
     PRIMARY KEY(session_id, request_id)
 );
+CREATE TABLE IF NOT EXISTS presentation_run (
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+    run_id TEXT NOT NULL, order_floor INTEGER NOT NULL,
+    event_floor INTEGER NOT NULL, started_at TEXT NOT NULL
+);
 """
 SQLITE_INIT_SEQ = ("INSERT INTO sqlite_sequence(name, seq) SELECT 'voice_orders', 100"
                    " WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='voice_orders')")
@@ -74,6 +79,10 @@ class Store:
         self.lock = threading.RLock()        # una transacción a la vez (suficiente para demo)
         self.conn.executescript(SCHEMA)
         self.conn.execute(SQLITE_INIT_SEQ)   # pedidos empiezan en 101: fáciles de decir
+        import uuid
+        self.conn.execute("INSERT OR IGNORE INTO presentation_run VALUES (1,?,?,?,?)",
+                          (uuid.uuid4().hex, self.conn.execute("SELECT COALESCE(MAX(order_id),0) FROM voice_orders").fetchone()[0],
+                           self.conn.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0], now()))
 
     # --- stock -----------------------------------------------------------
     def committed_by_sku(self) -> dict[str, int]:
@@ -171,3 +180,14 @@ class Store:
     def cache_request(self, session_id: str, request_id: str, text: str, response: dict):
         self.conn.execute("INSERT INTO web_requests VALUES (?,?,?,?,?)",
                           (session_id, request_id, text, json.dumps(response, ensure_ascii=False), now()))
+
+    def presentation_run(self):
+        return self.conn.execute("SELECT * FROM presentation_run WHERE singleton=1").fetchone()
+
+    def start_presentation(self):
+        """Nueva pantalla de ensayo: conserva historial y cancela borradores abiertos."""
+        import uuid
+        self.conn.execute("UPDATE voice_orders SET status='cancelado',updated_at=? WHERE status IN ('borrador','en_picking') AND conversation_id LIKE 'web:%'", (now(),))
+        self.conn.execute("UPDATE presentation_run SET run_id=?,order_floor=?,event_floor=?,started_at=? WHERE singleton=1",
+                          (uuid.uuid4().hex, self.conn.execute("SELECT COALESCE(MAX(order_id),0) FROM voice_orders").fetchone()[0],
+                           self.conn.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0], now()))

@@ -12,9 +12,10 @@
 </head>
 <body><main>
   <header><div class="brand">Traza<span>X</span></div><span class="badge">Demo · datos simulados</span></header>
-  <h1>Pedí por voz.<br>Traza organiza.</h1>
-  <p class="muted">Consultá disponibilidad, armá un pedido y seguí su recorrido de preparación.</p>
-  <div class="controls"><button id="start" class="primary" disabled>Iniciar conversación</button><button id="stop" disabled>Detener</button></div>
+  <h1>OK TrazaX.<br>Tu pedido, en pantalla.</h1>
+  <p class="muted">Activá el micrófono una vez. Después pedí y confirmá con la voz, sin tocar la pantalla.</p>
+  <p><a href="/" style="color:var(--accent)">Ver los pedidos en la pantalla principal →</a></p>
+  <div class="controls"><button id="start" class="primary" disabled>Activar manos libres</button><button id="stop" disabled>Detener</button></div>
   <p id="status" role="status"><span class="pulse"></span>Conectando con el depósito…</p>
   <p id="notice" role="alert"></p>
   <section class="card"><div class="label">Tu pedido</div><p id="heard">Esperando tu voz.</p>
@@ -24,10 +25,10 @@
   <section id="plan-card" class="card" hidden><div class="label">Plan de preparación</div><p id="order-meta"></p><div id="plan"></div></section>
   <section class="card"><div class="label">Probá decir</div><div class="examples" style="margin-top:12px">
     <button data-example="¿Cuántas bridas tres hay?">¿Cuántas bridas tres hay?</button>
-    <button data-example="Necesito cuatro kits de contención doce y dos eslingas tres para Loma Campana urgente">Pedido con dos productos</button>
+    <button data-example="OK TrazaX, requiero cuatro kits de contención doce y dos eslingas tres para Loma Campana urgente">Pedido del guion</button>
     <button data-example="Necesito veinte bridas tres">Pedido con faltante</button>
   </div></section>
   <details><summary>También podés escribir una prueba</summary><form id="text-form"><label for="text">Pedido o consulta</label><input id="text" autocomplete="off" maxlength="500" placeholder="Necesito cuatro kits de contención doce"><button type="submit">Consultar al depósito</button></form></details>
   <details><summary>Conversación reciente</summary><div id="history"></div></details>
-  <footer id="connection">Disponibilidad y plan calculados en la VPS. Voz del navegador; integración de ElevenLabs preparada para configurar el agente.</footer>
-</main><script src="./app.js" defer></script></body></html>
+  <footer id="connection">Decí: «OK TrazaX, requiero cuatro kits de contención doce y dos eslingas tres para Loma Campana, urgente». Después: «Sí, confirmo el pedido». Mantené Chrome abierto y la pantalla encendida. Datos simulados; voz del teléfono.</footer>
+</main><script src="./app.js?v=presentation-1" type="module"></script></body></html>
