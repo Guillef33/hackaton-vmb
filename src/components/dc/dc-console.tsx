@@ -166,7 +166,7 @@ export default function DcConsole({
               <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
                 Tu centro de distribución{" "}
                 <span className="text-orange-600 dark:text-orange-400">
-                  potenciado por IA
+                  puede ser inteligente
                 </span>
                 . Cada pedido, cada producto, trazado y a la vista.
               </h1>
