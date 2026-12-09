@@ -94,7 +94,7 @@ export default function VoicePresentation() {
             <span className="text-orange-600 dark:text-orange-400">TrazaX · Presentación en vivo</span>
             <span className={`inline-flex items-center gap-2 ${connected ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}><span className={`size-2 rounded-full ${connected ? "bg-emerald-500" : "animate-pulse bg-amber-500"}`} />{connected ? "Depósito conectado" : "Conectando con el depósito"}</span>
           </div>
-          <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">Decís <span className="text-orange-600 dark:text-orange-400">«OK TrazaX».</span><br />El pedido aparece acá.</h1>
+          <h2 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">Decís <span className="text-orange-600 dark:text-orange-400">«OK TrazaX».</span><br />El pedido aparece acá.</h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400">El operario pide desde el teléfono. El depósito consulta disponibilidad, muestra las ubicaciones y registra la confirmación por voz. Esta pantalla se actualiza sola.</p>
         </div>
         <div className="flex shrink-0 items-center gap-4 rounded-2xl border border-black/[.1] bg-white/60 p-4 dark:border-white/[.12] dark:bg-white/[.03]">

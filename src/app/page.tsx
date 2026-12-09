@@ -6,9 +6,9 @@ import DcConsole from "@/components/dc/dc-console";
 import VoicePresentation from "@/components/dc/voice-presentation";
 
 export const metadata: Metadata = {
-  title: "TrazaX · Pedidos por voz en vivo",
+  title: "TrazaX · Gemelo digital y trazabilidad",
   description:
-    "Pedidos por voz desde el teléfono, stock y confirmación en vivo en la pantalla principal.",
+    "Centro de distribución potenciado por IA: gemelo digital, trazabilidad y pedidos por voz en vivo.",
 };
 
 function PageSkeleton() {
@@ -34,13 +34,10 @@ async function DcContent() {
 export default function HomePage() {
   return (
     <main className="flex flex-1 flex-col">
+      <Suspense fallback={<PageSkeleton />}>
+        <DcContent />
+      </Suspense>
       <VoicePresentation />
-      <details className="mx-auto w-full max-w-7xl px-6 py-8">
-        <summary className="cursor-pointer text-sm font-semibold text-zinc-500">Ver centro de distribución multicanal y planta 3D</summary>
-        <Suspense fallback={<PageSkeleton />}>
-          <DcContent />
-        </Suspense>
-      </details>
     </main>
   );
 }
