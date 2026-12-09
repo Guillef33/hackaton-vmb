@@ -277,10 +277,13 @@ def voice_session(request: Request):
         session_id = _session(request)
     except HTTPException:
         session_id = secrets.token_hex(16)
-    last = engine.store.conversation(session_id)
+    with engine.store.lock:
+        last = engine.store.conversation(session_id)
+        current_order = engine.store.find_open_order("web:" + session_id, None)
     response = JSONResponse({"ok": True, "mensaje_voz": "Traza en línea. ¿Qué necesitás?",
                              "productos": len(engine.products), "datos_simulados": True,
-                             "last_response": last or None})
+                             "last_response": last or None,
+                             "pedido_pendiente": current_order["order_id"] if current_order else None})
     response.set_cookie(COOKIE_NAME, session_id + "." + _sign(session_id),
                         httponly=True, secure=request.url.scheme == "https",
                         samesite="strict", path=ROOT_PATH or "/", max_age=8 * 3600)

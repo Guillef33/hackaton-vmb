@@ -6,6 +6,8 @@ const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecogni
 let recognition, active = false, busy = false, speaking = false, lastResponse = null, restartTimer, voiceFailures = 0;
 let speechStarted = false, lastUtterance;
 let followupUntil = 0;
+let networkFailures = 0, listenNotBefore = 0;
+let pendingOrder = false;
 
 function idleStatus() {
   status(Date.now() < followupUntil ? "Te escucho. Podés confirmar o corregir el pedido." : "En espera. Decí «OK TrazaX».", true);
@@ -29,11 +31,12 @@ function controls() {
 
 function scheduleListen(delay = 500) {
   clearTimeout(restartTimer);
-  if (active && !busy && !speaking && document.visibilityState !== "hidden") restartTimer = setTimeout(listen, delay);
+  if (active && !busy && !speaking && document.visibilityState !== "hidden") restartTimer = setTimeout(listen, Math.max(delay, listenNotBefore - Date.now()));
 }
 
 function listen() {
   if (!active || busy || speaking || !recognition || document.visibilityState === "hidden") return;
+  if (Date.now() < listenNotBefore) { scheduleListen(0); return; }
   try { recognition.start(); idleStatus(); }
   catch (error) { if (error.name !== "InvalidStateError") { $("notice").textContent = "Tocá iniciar para retomar el micrófono."; active = false; controls(); } }
 }
@@ -63,6 +66,7 @@ function render(data) {
   lastResponse = data; $("answer").textContent = data.mensaje_voz || "No se recibió una respuesta.";
   followupUntil = ["completado", "cancelado", "pausa"].includes(data.estado) ? 0 : Date.now() + 90000;
   const order = data.pedido;
+  if (order) pendingOrder = ["borrador", "en_picking"].includes(order.estado);
   $("plan-card").hidden = !order;
   $("plan").replaceChildren();
   if (order) {
@@ -115,6 +119,7 @@ async function session() {
   const response = await fetch(api("session"), { method: "POST", credentials: "same-origin" });
   if (!response.ok) throw new Error("El depósito todavía no está disponible.");
   const data = await response.json();
+  pendingOrder = data.pedido_pendiente !== null && data.pedido_pendiente !== undefined;
   if (data.last_response) render(data.last_response);
   $("start").disabled = false;
   status(`Depósito conectado · ${data.productos} productos disponibles para consultar.`);
@@ -128,7 +133,7 @@ if (SpeechRecognition && window.isSecureContext) {
     for (let i = event.resultIndex; i < event.results.length; i++) {
       let text = event.results[i][0].transcript;
       if (event.results[i].isFinal && !busy && !speaking) {
-        voiceFailures = 0;
+        voiceFailures = 0; networkFailures = 0; listenNotBefore = 0; $("notice").textContent = "";
         const selected = selectSpeech(Array.from(event.results[i], (alternative) => alternative.transcript), followupUntil);
         if (!selected) { $("heard").textContent = text; history(text, "En espera de activación. Decí OK TrazaX y el pedido completo."); idleStatus(); return; }
         text = selected;
@@ -148,7 +153,9 @@ if (SpeechRecognition && window.isSecureContext) {
     if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
       active = false; $("notice").textContent = "Permití el micrófono de este sitio y tocá Iniciar conversación.";
     } else if (event.error === "network") {
-      active = false; $("notice").textContent = "El servicio de reconocimiento de voz no respondió. Revisá la conexión del teléfono o probá escribir el pedido.";
+      listenNotBefore = Date.now() + Math.min(15000, 1000 * 2 ** Math.min(++networkFailures, 4));
+      $("notice").textContent = "Se interrumpió la conexión de voz. Reconectando automáticamente; conservamos el pedido.";
+      status("Reconectando el micrófono…"); scheduleListen();
     } else if (event.error === "no-speech") {
       idleStatus(); // Seguir esperando la palabra de activacion, sin mas toques.
     } else if (++voiceFailures >= 6) {
@@ -159,12 +166,12 @@ if (SpeechRecognition && window.isSecureContext) {
 } else $("notice").textContent = "Para voz abrí esta página en Chrome con HTTPS. También podés escribir una prueba.";
 
 $("start").onclick = () => {
-  $("notice").textContent = ""; active = true; voiceFailures = 0; followupUntil = 0;
+  $("notice").textContent = ""; active = true; voiceFailures = 0; networkFailures = 0; listenNotBefore = 0; followupUntil = pendingOrder ? Date.now() + 90000 : 0;
   navigator.wakeLock?.request("screen").then((wake) => { window.trazaxWakeLock = wake; }).catch(() => {});
   if (!recognition) { active = false; $("text").closest("details").open = true; $("text").focus(); controls(); return; }
   speechSynthesis?.cancel(); speaking = false;
   // Desbloquear la voz dentro del gesto inicial en Chrome/Android.
-  say("Traza equis listo. Decí OK Traza equis y los productos que necesitás."); controls();
+  say(pendingOrder ? "Traza equis listo. Conservé tu pedido. Te escucho." : "Traza equis listo. Decí OK Traza equis y los productos que necesitás."); controls();
 };
 $("stop").onclick = () => { active = false; clearTimeout(restartTimer); recognition?.abort(); speechSynthesis?.cancel(); speaking = false; window.trazaxWakeLock?.release(); status("Conversación detenida."); controls(); };
 $("confirm").onclick = () => send("confirmo", "boton");

@@ -76,3 +76,33 @@ def test_reset_rejects_cross_origin_or_missing_session(client):
     assert client.post("/api/presentation/start", headers={"Origin": "https://another.example"}).status_code == 403
     client.cookies.clear()
     assert client.post("/api/presentation/start").status_code == 401
+
+
+@pytest.mark.parametrize("text", ["firma pedido confirma pedido", "sí confirmo el pedido", "OK Traza equis confirmalo", "que confirmo pedido"])
+def test_spoken_confirmation_tolerates_repetition_and_filler(client, text):
+    voice(client, "necesito cuatro kits de contención doce")
+    assert voice(client, text)["estado"] == "confirmado"
+    assert client.get("/api/presentation").json()["pedidos"][0]["confirmado_por_voz"] is True
+
+
+@pytest.mark.parametrize("text", ["no confirmo el pedido", "todavía no confirma", "puedo confirmar el pedido", "antes de confirmar quiero cambiar la cantidad", "confirmo pero seis kits"])
+def test_negation_or_question_does_not_reserve_stock(client, text):
+    voice(client, "necesito cuatro kits de contención doce")
+    assert voice(client, text)["estado"] != "confirmado"
+    assert client.get("/api/presentation").json()["stats"]["confirmados"] == 0
+
+
+def test_unrecognized_confirmation_keeps_the_pending_order_and_repeats_the_instruction(client):
+    first = voice(client, "necesito cuatro kits de contención doce")
+    unclear = voice(client, "ruido incomprensible")
+    assert unclear["pedido"]["pedido_id"] == first["pedido"]["pedido_id"]
+    assert unclear["siguiente_paso"] == "pedir_confirmacion"
+    assert "sigue pendiente" in unclear["mensaje_voz"]
+    assert voice(client, "sí confirmo")["estado"] == "confirmado"
+
+
+def test_reloading_the_phone_resumes_only_its_open_order(client):
+    first = voice(client, "necesito cuatro kits de contención doce")
+    assert client.post("/api/session").json()["pedido_pendiente"] == first["pedido"]["pedido_id"]
+    client.cookies.clear()
+    assert client.post("/api/session").json()["pedido_pendiente"] is None

@@ -71,7 +71,9 @@ class Conversation:
                 if found is None:
                     return envelope(False, "falta_cantidad", "¿Cuántas unidades encontraste?", "pedir_aclaracion")
                 return e.picking(*context, "faltante", found)
-        confirmation = n in {"si", "si confirma", "si confirmo", "confirmo", "confirmar", "confirma", "dale", "mandale", "de acuerdo"} or bool(re.fullmatch(r"(?:si )?(?:confirmo|confirma|confirmar|confirmame)(?: el| este| ese)? pedido", n))
+        negative_or_question = re.search(r"\b(?:no|todavia|aun|sin|antes|puedo|podria|como|cuando|espera|cambiar|cambia|\d+)\b", n)
+        confirmation = n in {"si", "afirmativo", "dale", "mandale", "de acuerdo"} or bool(
+            not negative_or_question and re.search(r"\b(?:confirmo|confirma|confirmar|confirmame|confirmalo)\b", n))
         if confirmation:
             if not order:
                 return envelope(False, "confirmacion_pendiente", "Primero definamos los productos y cantidades del pedido.", "pedir_aclaracion", pedido=last.get("pedido"), pendientes=last.get("pendientes", []))
@@ -125,4 +127,11 @@ class Conversation:
             return e.create_order(items, destination, priority, "DEMO-WEB", conv)
         if pending and pending["tipo"] == "falta_cantidad" and re.fullmatch(r"\d+", n):
             return e.modify_order(*context, [{"producto": pending["sku"], "cantidad": int(n)}], None, None)
+        if order:
+            view = e._order_view(order["order_id"])
+            issues = e.store.pending(order["order_id"])
+            ready = order["status"] == "borrador" and not issues and all(line["cantidad"] <= line["disponible"] for line in view["lineas"])
+            message = (f"El pedido {order['order_id']} sigue pendiente. Para reservarlo decí: sí, confirmo el pedido."
+                       if ready else "No entendí. Conservé tu pedido. Podés repetir, corregir o cancelar.")
+            return envelope(False, "no_entendido", message, "pedir_confirmacion" if ready else "pedir_aclaracion", pedido=view, pendientes=issues)
         return envelope(False, "no_entendido", "Decime el producto, su variante y la cantidad. Por ejemplo: cuatro kits de contención doce.", "pedir_aclaracion")
