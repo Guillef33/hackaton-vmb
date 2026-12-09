@@ -14,6 +14,7 @@ export default auth.middleware({
     "/plantas",
     "/pitch",
     "/pitch2",
+    "/pitch3",
     "/inventario",
     "/empresas",
     "/logistica",
