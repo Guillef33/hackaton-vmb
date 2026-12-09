@@ -6,15 +6,15 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 // presentación web. Las diapositivas son 16:9 y escalan con el ancho del
 // escenario (unidades cqw), así se ven igual en pantalla completa.
 
-const NAVY = "#11243D";
-const CARD = "#1D3650";
-const GREEN = "#65DA91";
-const MIST = "#A7B9C9";
-const SLATE = "#53718B";
+export const NAVY = "#11243D";
+export const CARD = "#1D3650";
+export const GREEN = "#65DA91";
+export const MIST = "#A7B9C9";
+export const SLATE = "#53718B";
 
-type Slide = { id: string; kicker: string; render: (active: boolean) => ReactNode };
+export type Slide = { id: string; kicker: string; render: (active: boolean) => ReactNode };
 
-function Logo({ size = 2.6 }: { size?: number }) {
+export function Logo({ size = 2.6 }: { size?: number }) {
   return (
     <span className="font-extrabold tracking-tight" style={{ fontSize: `${size}cqw` }}>
       Traza<span style={{ color: GREEN }}>X</span>
@@ -22,7 +22,7 @@ function Logo({ size = 2.6 }: { size?: number }) {
   );
 }
 
-function Frame({ kicker, n, children, note }: { kicker: string; n: number; children: ReactNode; note?: string }) {
+export function Frame({ kicker, n, total, children, note }: { kicker: string; n: number; total?: number; children: ReactNode; note?: string }) {
   return (
     <div className="flex h-full flex-col px-[5cqw] py-[3.6cqw]">
       <div className="flex items-center justify-between">
@@ -31,7 +31,7 @@ function Frame({ kicker, n, children, note }: { kicker: string; n: number; child
           {kicker}
         </span>
         <span className="font-mono font-bold" style={{ fontSize: "1.6cqw", color: GREEN }}>
-          {String(n).padStart(2, "0")}
+          {String(n).padStart(2, "0")}{total ? ` / ${String(total).padStart(2, "0")}` : ""}
         </span>
       </div>
       <div className="flex flex-1 flex-col justify-center">{children}</div>
@@ -44,7 +44,7 @@ function Frame({ kicker, n, children, note }: { kicker: string; n: number; child
   );
 }
 
-function Card({ children, className = "", accent = false }: { children: ReactNode; className?: string; accent?: boolean }) {
+export function Card({ children, className = "", accent = false }: { children: ReactNode; className?: string; accent?: boolean }) {
   return (
     <div
       className={`rounded-[1.2cqw] px-[2cqw] py-[1.6cqw] ${className}`}
@@ -55,10 +55,10 @@ function Card({ children, className = "", accent = false }: { children: ReactNod
   );
 }
 
-const h1 = { fontSize: "4.4cqw", lineHeight: 1.05 } as const;
-const h2 = { fontSize: "3.4cqw", lineHeight: 1.1 } as const;
-const body = { fontSize: "1.6cqw", color: MIST } as const;
-const label = { fontSize: "1.05cqw", color: MIST, letterSpacing: "0.16em" } as const;
+export const h1 = { fontSize: "4.4cqw", lineHeight: 1.05 } as const;
+export const h2 = { fontSize: "3.4cqw", lineHeight: 1.1 } as const;
+export const body = { fontSize: "1.6cqw", color: MIST } as const;
+export const label = { fontSize: "1.05cqw", color: MIST, letterSpacing: "0.16em" } as const;
 
 const SLIDES: Slide[] = [
   {
@@ -254,7 +254,7 @@ const SLIDES: Slide[] = [
   },
 ];
 
-function DemoVideo({ active }: { active: boolean }) {
+export function DemoVideo({ active }: { active: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (!active) ref.current?.pause();
@@ -273,10 +273,10 @@ function DemoVideo({ active }: { active: boolean }) {
   );
 }
 
-export default function PitchDeck() {
+export default function PitchDeck({ slides = SLIDES }: { slides?: Slide[] }) {
   const [index, setIndex] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
-  const last = SLIDES.length - 1;
+  const last = slides.length - 1;
 
   const go = useCallback((i: number) => setIndex(Math.max(0, Math.min(last, i))), [last]);
 
@@ -312,7 +312,7 @@ export default function PitchDeck() {
         className="relative mx-auto w-full overflow-hidden rounded-xl text-white [container-type:inline-size] [&:fullscreen]:rounded-none"
         style={{ background: `radial-gradient(circle at 75% 20%, #1b3a5c, ${NAVY} 60%)`, aspectRatio: "16 / 9" }}
       >
-        {SLIDES.map((slide, i) => (
+        {slides.map((slide, i) => (
           <section
             key={slide.id}
             aria-hidden={i !== index}
@@ -328,7 +328,7 @@ export default function PitchDeck() {
           </section>
         ))}
         <div className="absolute inset-x-0 bottom-0 h-[0.35cqw]" style={{ background: "rgba(255,255,255,.08)" }}>
-          <div className="h-full transition-all duration-500" style={{ width: `${((index + 1) / SLIDES.length) * 100}%`, background: GREEN }} />
+          <div className="h-full transition-all duration-500" style={{ width: `${((index + 1) / slides.length) * 100}%`, background: GREEN }} />
         </div>
       </div>
 
@@ -345,7 +345,7 @@ export default function PitchDeck() {
           </button>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {SLIDES.map((slide, i) => (
+          {slides.map((slide, i) => (
             <button
               key={slide.id}
               onClick={() => go(i)}
