@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DC_COMPANY_SLUG, getDcState } from "@/lib/distribution-center";
 import DcConsole from "@/components/dc/dc-console";
-import VoicePresentation from "@/components/dc/voice-presentation";
+import LazyVoicePresentation from "@/components/dc/voice-presentation-lazy";
 
 export const metadata: Metadata = {
   title: "TrazaX · Gemelo digital y trazabilidad",
@@ -37,7 +37,7 @@ export default function HomePage() {
       <Suspense fallback={<PageSkeleton />}>
         <DcContent />
       </Suspense>
-      <VoicePresentation />
+      <LazyVoicePresentation />
     </main>
   );
 }
