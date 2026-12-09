@@ -1,5 +1,5 @@
 "use strict";
-import { extractWake, acceptsSpeech, normalizedSpeech } from "./wake-word.mjs";
+import { extractWake, selectSpeech, normalizedSpeech } from "./wake-word.mjs";
 const $ = (id) => document.getElementById(id);
 const api = (path) => new URL(`./api/${path}`, window.location.href).toString();
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -120,14 +120,16 @@ async function session() {
 }
 
 if (SpeechRecognition && window.isSecureContext) {
-  recognition = new SpeechRecognition(); recognition.lang = "es-AR"; recognition.continuous = false; recognition.interimResults = true;
+  recognition = new SpeechRecognition(); recognition.lang = "es-AR"; recognition.continuous = false; recognition.interimResults = true; recognition.maxAlternatives = 5;
   recognition.onresult = (event) => {
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
-      const text = event.results[i][0].transcript;
+      let text = event.results[i][0].transcript;
       if (event.results[i].isFinal && !busy && !speaking) {
         voiceFailures = 0;
-        if (!acceptsSpeech(text, followupUntil)) { idleStatus(); return; }
+        const selected = selectSpeech(Array.from(event.results[i], (alternative) => alternative.transcript), followupUntil);
+        if (!selected) { $("heard").textContent = text; history(text, "En espera de activación. Decí OK TrazaX y el pedido completo."); idleStatus(); return; }
+        text = selected;
         const wake = extractWake(text);
         if (wake.detected) followupUntil = Date.now() + 90000;
         if (wake.detected && !wake.command) { $("heard").textContent = text; say("Te escucho. ¿Qué productos necesitás?"); return; }
