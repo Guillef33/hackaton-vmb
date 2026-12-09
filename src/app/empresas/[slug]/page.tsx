@@ -1,7 +1,7 @@
 import { Suspense } from "react";
+import { requireCompanyMember } from "@/lib/company-access";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getCompanyBySlug, getCompanyStats, listCompanyLocations } from "@/lib/companies";
+import { getCompanyStats, listCompanyLocations } from "@/lib/companies";
 import { listRecentMovements, type InventoryStatus } from "@/lib/inventory";
 import CompanyHeader from "@/components/companies/company-header";
 import CompanySettingsForm from "@/components/companies/company-settings-form";
@@ -46,9 +46,7 @@ async function CompanyOverviewContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const company = await getCompanyBySlug(slug);
-
-  if (!company) notFound();
+  const { company } = await requireCompanyMember(slug, `/empresas/${slug}`);
 
   const [stats, locations, movements] = await Promise.all([
     getCompanyStats(company.id),

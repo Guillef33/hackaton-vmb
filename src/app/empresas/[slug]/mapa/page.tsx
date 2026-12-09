@@ -1,6 +1,5 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
-import { getCompanyBySlug } from "@/lib/companies";
+import { requireCompanyMember } from "@/lib/company-access";
 import { getCompanyMapData } from "@/lib/map";
 import CompanyHeader from "@/components/companies/company-header";
 import MapWorkspace from "@/components/map/map-workspace";
@@ -21,9 +20,7 @@ async function CompanyMapContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const company = await getCompanyBySlug(slug);
-
-  if (!company) notFound();
+  const { company } = await requireCompanyMember(slug, `/empresas/${slug}/mapa`);
 
   const { sites, vehicles } = await getCompanyMapData(company.id);
 
