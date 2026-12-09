@@ -164,11 +164,11 @@ export default function DcConsole({
                 </Link>
               </div>
               <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
-                Tu centro, en un{" "}
+                Tu centro de distribución{" "}
                 <span className="text-orange-600 dark:text-orange-400">
-                  gemelo digital
+                  potenciado por IA
                 </span>
-                . Cada producto, trazado y a la vista.
+                . Cada pedido, cada producto, trazado y a la vista.
               </h1>
               <p className="max-w-2xl text-pretty text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
                 Los pedidos entran por mail, WhatsApp, portal, teléfono y
