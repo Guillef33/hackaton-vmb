@@ -9,12 +9,11 @@ export const catalog = {
   pic: { label: "Parcelas del PIC", color: "#207768", source: "PIC · parcelario de proyecto", depth: 340 },
   anelo: { label: "Parcelas de Añelo", color: "#397b94", source: "Invertir Añelo · parcelario", depth: 340 },
   calles: { label: "Calles proyectadas del PIC", color: "#99612a", source: "PIC · trazado de proyecto", depth: 350 },
-  planta: { label: "Planta propuesta del PIC", color: "#a74812", source: "Anteproyecto de la demo · QGIS", depth: 355 },
   pozos: { label: "Pozos activos", color: "#9b3e29", source: "IDENEU · estado GIS activo", depth: 360 },
 } as const;
 
 export type LayerId = keyof typeof catalog;
-export type ViewId = "region" | "pic" | "planta" | "anelo" | "operacion";
+export type ViewId = "region" | "pic" | "anelo" | "operacion";
 export type LoadState = "loading" | "ready" | "error";
 export const layerIds = Object.keys(catalog) as LayerId[];
 export const counts = snapshot.capas;
@@ -23,7 +22,6 @@ export const views: Record<ViewId, { label: string; layers: LayerId[]; bounds?: 
   operacion: { label: "Flota", layers: [] },
   region: { label: "Cuenca", layers: ["concesiones", "pozos"], bounds: [[-39.605, -70.075], [-37.11, -68.07]] },
   pic: { label: "Parque Industrial Capital", layers: ["pic", "calles"], bounds: [[-38.874, -68.231], [-38.825, -68.175]] },
-  planta: { label: "Planta PIC", layers: ["pic", "calles", "planta"], bounds: [[-38.84464, -68.19633], [-38.84363, -68.19505]] },
   anelo: { label: "Añelo", layers: ["zonas", "anelo", "pozos"], bounds: [[-38.36, -68.813], [-38.335, -68.761]] },
 };
 
@@ -41,7 +39,6 @@ function popup(id: LayerId, props: Props) {
   el.append(title);
   for (const [key, value] of Object.entries(props)) {
     if (key === "Nombre") continue;
-    if (key === "Ficha y planos") continue;
     const row = document.createElement("div");
     row.textContent = key + " · " + (typeof value === "number" ? number.format(value) : value);
     el.append(row);
@@ -49,12 +46,6 @@ function popup(id: LayerId, props: Props) {
   const source = document.createElement("small");
   source.textContent = catalog[id].source;
   el.append(source);
-  if (id === "planta" || (id === "pic" && props["Referencia CAD"] === "2F05")) {
-    const link = document.createElement("a");
-    link.href = "/plantas/supply-petrolero/index.html";
-    link.textContent = "Abrir planta y planos";
-    el.append(link);
-  }
   return el;
 }
 

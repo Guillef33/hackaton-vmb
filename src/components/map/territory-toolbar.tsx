@@ -11,7 +11,7 @@ export default function TerritoryToolbar({ enabled, states, current, company, on
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
-  const choices: ViewId[] = company ? ["operacion", "region", "pic", "planta", "anelo"] : ["region", "pic", "planta", "anelo"];
+  const choices: ViewId[] = company ? ["operacion", "region", "pic", "anelo"] : ["region", "pic", "anelo"];
   const errors = enabled.filter((id) => states[id] === "error");
   const loading = enabled.some((id) => states[id] === "loading");
   return (
