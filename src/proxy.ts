@@ -4,6 +4,7 @@ export default auth.middleware({
   loginUrl: "/login",
   publicRoutes: [
     "/",
+    "/presentacion",
     "/login",
     "/mapa",
     "/mapa/territorio",
