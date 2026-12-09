@@ -8,6 +8,9 @@ import type {
   DcPallet,
   DcState,
 } from "@/lib/distribution-center";
+import Link from "next/link";
+import PlantViewer from "@/components/plant/plant-viewer";
+import { overlayFromOrder, type PlantOverlay } from "@/lib/plant-layout";
 
 const CHANNEL_STYLES: Record<
   DcChannel,
@@ -95,6 +98,8 @@ export default function DcConsole({
     );
     return order ? Math.max(0, rawLines - order.lineCount) : 0;
   }, [state.messages, order]);
+
+  const overlay = useMemo(() => overlayFromOrder(order), [order]);
 
   function revealSteps(total: number) {
     timers.current.forEach(clearTimeout);
@@ -219,6 +224,8 @@ export default function DcConsole({
           visibleSteps={visibleSteps}
         />
       </section>
+
+      <PlantSection overlay={overlay} site={state.site} />
 
       <section className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-6 pb-14 lg:grid-cols-[1.05fr_1fr]">
         <Inbox messages={state.messages} />
@@ -394,6 +401,71 @@ function Inbox({ messages }: { messages: DcMessage[] }) {
           </article>
         );
       })}
+    </section>
+  );
+}
+
+function PlantSection({
+  overlay,
+  site,
+}: {
+  overlay: PlantOverlay | null;
+  site: DcState["site"];
+}) {
+  const stops = overlay?.stops ?? [];
+  return (
+    <section className="mx-auto w-full max-w-7xl px-6 pb-8">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
+            Planta del centro · PIC, sector 1, lote industrial 12
+          </p>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Dónde reserva el bot y por dónde sale el pedido
+          </h2>
+        </div>
+        <Link
+          href="/plantas/supply-petrolero"
+          className="text-sm font-medium underline underline-offset-4"
+        >
+          Ver la planta completa
+          {site ? ` · ${site.lat.toFixed(4)}; ${site.lng.toFixed(4)}` : ""}
+        </Link>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1fr_260px]">
+        <div className="h-[520px]">
+          <PlantViewer overlay={overlay} autoInterior />
+        </div>
+        <div className="flex flex-col gap-2 rounded-xl border border-black/[.08] bg-white p-4 dark:border-white/[.1] dark:bg-zinc-950">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
+            Picking por ubicación
+          </p>
+          {stops.length === 0 ? (
+            <p className="text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+              Al procesar el lote, cada reserva se marca en su rack y se dibuja
+              el recorrido hasta la playa de preparación.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2 text-sm">
+              {stops.map((stop) => (
+                <li key={stop.code} className="rounded-lg border border-orange-500/30 bg-orange-500/5 px-3 py-2">
+                  <p className="font-semibold">
+                    {stop.code} · {num(stop.units)} u
+                  </p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">{stop.name}</p>
+                  <p className="font-mono text-[11px] text-zinc-500">{stop.skus.join(" · ")}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {overlay && overlay.pallets.length > 0 && (
+            <p className="mt-auto border-t border-black/[.08] pt-2 text-xs text-zinc-600 dark:border-white/[.1] dark:text-zinc-400">
+              {overlay.pallets.length} pallets en la playa, frente al portón 1 →{" "}
+              {overlay.carrier ?? "transportista a asignar"}
+            </p>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

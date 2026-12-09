@@ -1547,3 +1547,13 @@ update dc_intake_messages m
   ) as v(dedupe_key, request_key)
  where m.dedupe_key = v.dedupe_key
    and m.request_key = '';
+
+-- Centro de distribución en el Parque Industrial Capital: lote industrial 12
+-- del sector 1 (CAD 2F05), donde se implanta la planta 3D de
+-- /plantas/supply-petrolero. Las ubicaciones existentes no se mueven: la
+-- geocerca de custodia sigue usando el sitio Neuquén.
+insert into sites (company_id, name, kind, lat, lng)
+select c.id, 'Centro de distribución PIC', 'deposito', -38.844134, -68.195691
+  from companies c
+ where c.slug = '3d'
+on conflict (company_id, name) do nothing;

@@ -9,9 +9,14 @@ export default function PlantPage() {
     <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-4 py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Centro de suministros en el Parque Industrial Capital</h1>
-        <Link className="text-sm font-medium underline underline-offset-4" href="/mapa/territorio">
-          Volver al mapa territorial
-        </Link>
+        <div className="flex gap-4">
+          <Link className="text-sm font-medium underline underline-offset-4" href="/centro">
+            Ver la operación del centro
+          </Link>
+          <Link className="text-sm font-medium underline underline-offset-4" href="/mapa/territorio">
+            Volver al mapa territorial
+          </Link>
+        </div>
       </div>
       <p className="max-w-4xl text-sm opacity-80">
         Modelo 3D de la planta de Supply Petrolero (Mosconi 3286) implantado en el lote industrial 12 del sector 1 del PIC

@@ -6,7 +6,7 @@
 |---|---|
 | Objeto | Demo de 2 minutos: pedidos de varias fuentes → una orden → pallets → transportista |
 | Ruta | `/centro` |
-| Alcance | Empresa demo `3d`, centro de distribución Neuquén |
+| Alcance | Empresa demo `3d`, centro de distribución en el PIC (sector 1, lote industrial 12) |
 | Estado | Demo funcional sobre base real. Conectores de canal y packing avanzado son roadmap |
 | Documentos base | `docs/STOCK-CONTROL.md`, `docs/AGENT-HANDOFF.md` |
 
@@ -117,6 +117,16 @@ npm run dev
 # abrir http://localhost:3000/centro
 ```
 
+**Sin Neon (base local).** `npm run db:local` levanta Postgres en PGlite en el puerto de `DATABASE_URL` (127.0.0.1) y guarda los datos en `.pglite/`. Dejarlo corriendo en otra terminal y, con las variables de `.env.development.local`, migrar y sembrar:
+
+```powershell
+npm run db:local
+node --env-file=.env.development.local scripts/db-migrate.mjs
+node --env-file=.env.development.local scripts/db-seed-demo.mjs
+```
+
+Crea un esquema `neon_auth` vacío para que el esquema aplique; el ingreso con Neon Auth no funciona contra esta base.
+
 - **Procesar lote:** ejecuta el bot sobre los mensajes `pending`.
 - **Reiniciar demo:** revierte las reservas, borra la orden y los pallets, y vuelve los mensajes a `pending`.
 - La demo es idempotente: si no hay mensajes pendientes, el bot responde 409 en vez de duplicar stock.
@@ -133,6 +143,15 @@ npm run dev
 | `src/app/centro/dc-console.tsx` | Consola interactiva |
 | `src/app/api/dc/run/route.ts` | Ejecuta el bot |
 | `src/app/api/dc/reset/route.ts` | Reinicia la demo |
+| `src/lib/plant-layout.ts` | Ubicación → punto de la planta 3D, recorridos de picking y capa de operación |
+| `src/components/plant/plant-scene.tsx` | Visor 3D de la planta, compartido con `/plantas/supply-petrolero` |
+| `scripts/db-local.mjs` | Base Postgres local con PGlite |
+
+### Planta 3D
+
+La consola muestra la planta del lote industrial 12 del PIC (sitio `Centro de distribución PIC` en `sites`, −38,844134; −68,195691). Cada línea de la orden trae de qué ubicaciones salió la reserva (`picks`, desde `dc_order_lines.allocs`). El visor marca esas ubicaciones en sus racks, dibuja el recorrido pasillo → portón 1 → playa de preparación, apila los pallets frente al portón y une la playa con el semirremolque del transportista. Al reiniciar, la capa desaparece.
+
+`plant-layout.ts` asigna cada código de ubicación a un punto del modelo de Blender (racks A, B y C, recepción, despacho); una ubicación nueva cae en el punto de su `sector`. Las ubicaciones siguen en el sitio Neuquén porque la geocerca de custodia lo usa.
 
 ---
 

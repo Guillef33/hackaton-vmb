@@ -4,7 +4,9 @@ import { pool, sql } from "@/lib/db";
 import { moveStockTx } from "@/lib/stock-control";
 
 export const DC_COMPANY_SLUG = "3d";
-export const DC_CENTER_NAME = "Centro de distribución Neuquén";
+export const DC_CENTER_NAME = "Centro de distribución PIC";
+/** Sitio del centro en `sites`: lote industrial 12 del PIC, donde está la planta 3D. */
+export const DC_SITE_NAME = "Centro de distribución PIC";
 export const PALLET_CAPACITY_KG = 120;
 
 const CARRIER_BY_DESTINATION: Record<string, string> = {
@@ -45,6 +47,15 @@ export type DcOrderLine = {
   unitWeightKg: number;
   weightKg: number;
   shortQty: number;
+  /** De qué ubicaciones salió la reserva; `sector` es la clave de la escena 3D. */
+  picks: DcPick[];
+};
+
+export type DcPick = {
+  locationCode: string;
+  locationName: string;
+  sector: string;
+  qty: number;
 };
 
 export type DcPallet = {
@@ -91,6 +102,7 @@ export type DcRun = {
 export type DcState = {
   company: { slug: string; name: string };
   center: string;
+  site: { name: string; lat: number; lng: number } | null;
   messages: DcMessage[];
   order: DcOrder | null;
   run: DcRun | null;
@@ -144,7 +156,10 @@ type OrderLineRow = {
   qty: number;
   unit_weight_kg: number;
   short_qty: number;
+  allocs: Array<{ locationId: string; qty: number }> | null;
 };
+
+type LocationRow = { id: string; code: string; name: string; sector: string };
 
 type PalletRow = {
   id: string;
@@ -216,7 +231,7 @@ async function findCompany(slug: string): Promise<CompanyRow> {
 }
 
 async function readDcState(company: CompanyRow): Promise<DcState> {
-  const [messagesResult, orderResult, runResult] = await Promise.all([
+  const [messagesResult, orderResult, runResult, siteResult] = await Promise.all([
     sql<MessageRow>(
       `select id, channel, sender, external_ref, raw_text, customer,
               destination, request_key, lines, priority_hint, due_at,
@@ -246,7 +261,14 @@ async function readDcState(company: CompanyRow): Promise<DcState> {
         limit 1`,
       [company.id],
     ),
+    sql<{ name: string; lat: number | null; lng: number | null }>(
+      `select name, lat::float8 as lat, lng::float8 as lng
+         from sites
+        where company_id = $1 and name = $2`,
+      [company.id, DC_SITE_NAME],
+    ),
   ]);
+  const siteRow = siteResult.rows[0];
 
   const orderRow = orderResult.rows[0] ?? null;
   const runRow = runResult.rows[0] ?? null;
@@ -256,7 +278,7 @@ async function readDcState(company: CompanyRow): Promise<DcState> {
       ? sql<OrderLineRow>(
           `select sku, name, qty::float8 as qty,
                   unit_weight_kg::float8 as unit_weight_kg,
-                  short_qty::float8 as short_qty
+                  short_qty::float8 as short_qty, allocs
              from dc_order_lines
             where order_id = $1
             order by name`,
@@ -285,6 +307,24 @@ async function readDcState(company: CompanyRow): Promise<DcState> {
         )
       : Promise.resolve({ rows: [] as DcStep[] }),
   ]);
+
+  const locationIds = new Set<string>();
+  for (const row of linesResult.rows) {
+    for (const alloc of Array.isArray(row.allocs) ? row.allocs : []) {
+      locationIds.add(alloc.locationId);
+    }
+  }
+  const locations = new Map<string, LocationRow>();
+  if (locationIds.size > 0) {
+    const result = await sql<LocationRow>(
+      `select id, code, name, sector
+         from locations
+        where company_id = $1
+          and id in (select jsonb_array_elements_text($2::jsonb)::uuid)`,
+      [company.id, JSON.stringify(Array.from(locationIds))],
+    );
+    for (const row of result.rows) locations.set(row.id, row);
+  }
 
   const palletsById = new Map<string, DcPallet>();
   for (const row of palletsResult.rows) {
@@ -340,6 +380,17 @@ async function readDcState(company: CompanyRow): Promise<DcState> {
           unitWeightKg: row.unit_weight_kg,
           weightKg: round2(row.qty * row.unit_weight_kg),
           shortQty: row.short_qty,
+          picks: (Array.isArray(row.allocs) ? row.allocs : []).flatMap((alloc) => {
+            const location = locations.get(alloc.locationId);
+            return location
+              ? [{
+                  locationCode: location.code,
+                  locationName: location.name,
+                  sector: location.sector,
+                  qty: Number(alloc.qty),
+                }]
+              : [];
+          }),
         })),
         pallets: Array.from(palletsById.values()),
       }
@@ -357,6 +408,10 @@ async function readDcState(company: CompanyRow): Promise<DcState> {
   return {
     company: { slug: company.slug, name: company.name },
     center: DC_CENTER_NAME,
+    site:
+      siteRow && siteRow.lat !== null && siteRow.lng !== null
+        ? { name: siteRow.name, lat: siteRow.lat, lng: siteRow.lng }
+        : null,
     messages,
     order,
     run: runRow
