@@ -92,8 +92,8 @@ original=p.read_text()
 begin='# BEGIN TRAZAX VOICE'
 end='# END TRAZAX VOICE'
 new=re.sub(r'\s*# BEGIN TRAZAX VOICE.*?# END TRAZAX VOICE\s*','\n',original,flags=re.S)
-marker=domain+' {'
-if new.count(marker)!=1:
+site_pattern=r'(?m)^'+re.escape(domain)+r'\s*\{'
+if len(re.findall(site_pattern,new))!=1:
     raise SystemExit('No se encontro un unico bloque del dominio; revisar configuracion')
 block='''
     # BEGIN TRAZAX VOICE
@@ -104,7 +104,7 @@ block='''
     }
     # END TRAZAX VOICE
 '''
-new=new.replace(marker,marker+block,1)
+new=re.sub(site_pattern,lambda match:match.group(0)+block,new,count=1)
 candidate=p.with_name('Caddyfile.trazax-candidate')
 candidate.write_text(new)
 subprocess.run(['caddy','validate','--config',str(candidate),'--adapter','caddyfile'],check=True)
