@@ -89,6 +89,7 @@ def main():
     meta = {"consultado": date.today().isoformat(), "wfs": WFS,
             "pic": revision(args.pic), "anelo": revision(args.anelo), "capas": {}}
     OUTPUT.mkdir(exist_ok=True)
+    meta["capas"]["planta"] = len(read(OUTPUT / "planta.geojson")["features"])
     with tempfile.TemporaryDirectory(dir=OUTPUT.parent) as folder:
         stage = Path(folder)
 
@@ -109,7 +110,8 @@ def main():
         save("pic", pic["parcels"]["features"], lambda p: {
             "Nombre": f"PIC · {p['uso']} {p['lote']}", "Sector": p["sector"],
             "Uso": p["uso"], "Superficie (m²)": p["area_m2"], "Referencia CAD": p["handle"],
-            "Demo": "Centro de suministros propuesto" if p["handle"] == "2F05" else None})
+            "Demo": "Planta propuesta · Supply Petrolero (demo)" if p["handle"] == "2F05" else None,
+            "Ficha y planos": "https://trazapozo.tech/plantas/supply-petrolero/index.html" if p["handle"] == "2F05" else None})
         save("calles", pic["roads"]["features"] + pic["access"]["features"], lambda p: {
             "Nombre": "Trazado proyectado del PIC", "Elemento": p["layer"], "Plano": p["source"]})
         save("anelo", read(anelo / "parcels-web.geojson")["features"], lambda p: {
