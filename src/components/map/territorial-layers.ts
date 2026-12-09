@@ -46,6 +46,12 @@ function popup(id: LayerId, props: Props) {
   const source = document.createElement("small");
   source.textContent = catalog[id].source;
   el.append(source);
+  if (id === "pic" && props["Referencia CAD"] === "2F05") {
+    const link = document.createElement("a");
+    link.href = "/plantas/supply-petrolero";
+    link.textContent = "Ver planta en 3D";
+    el.append(link);
+  }
   return el;
 }
 
