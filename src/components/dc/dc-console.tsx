@@ -163,10 +163,10 @@ export default function DcConsole({
                   Plataforma logística →
                 </Link>
                 <a
-                  href="#voz-en-vivo"
+                  href="/presentacion"
                   className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange-600 underline-offset-4 hover:underline dark:text-orange-400"
                 >
-                  Pedidos por voz en vivo ↓
+                  Pedidos por voz en vivo →
                 </a>
               </div>
               <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">

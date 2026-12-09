@@ -2,7 +2,7 @@
 
 ## Preparar antes de ponerse los guantes
 
-1. En la PC que se proyecta, abrir **https://trazapozo.tech/#voz-en-vivo**. También se accede desde **Pedidos por voz en vivo** en la portada; el gemelo digital del equipo sigue en la página principal.
+1. En la PC que se proyecta, abrir **https://trazapozo.tech/presentacion**. También se accede desde **Pedidos por voz en vivo** en la portada. Esta vista enfoca el panel compartido; el gemelo digital del equipo sigue en la página principal, que también incluye el mismo panel al pie.
 2. Si hay ensayos anteriores, pulsar **Nueva presentación**. Oculta el ensayo anterior, cancela reservas abiertas de prueba y conserva el historial. No modifica el dataset original.
 3. En el teléfono, abrir **https://trazapozo.tech/voz/** o escanear el QR de la página principal.
 4. Pulsar **Activar manos libres** y permitir el micrófono. El teléfono debe decir **Traza equis listo**. Es la activación inicial exigida por el navegador; hacerla antes de colocarse los guantes.
