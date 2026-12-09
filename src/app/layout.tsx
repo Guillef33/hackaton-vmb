@@ -42,10 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               href="/"
               className="flex items-baseline gap-2 text-sm font-semibold tracking-tight"
             >
-              <span>3D</span>
-              <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
-                Operaciones
-              </span>
+              <span>TrazaX</span>
             </Link>
             <div className="flex items-center gap-4">
               <ThemeToggle />
