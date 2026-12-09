@@ -207,23 +207,23 @@ export default function LogisticaPage() {
                 TrazaX · Gemelo digital de tu operación
               </p>
               <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
-                Un centro de control para{" "}
+                Tu operación entera, en un{" "}
                 <span className="text-orange-600 dark:text-orange-400">
-                  cada operación
+                  gemelo digital
                 </span>
-                .
+                . Cada producto, trazado de punta a punta.
               </h1>
               <p className="max-w-2xl text-pretty text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-                Empresas, plantas industriales, stock y flota en un solo lugar.
-                Cada compañía tiene su planta 3D, su inventario y su esquema de
-                distribución, propio o tercerizado.
+                TrazaX crea un gemelo digital de cada planta y centro de
+                distribución. Sobre él ves el stock en tiempo real, quién lo
+                mueve y en qué estado: trazabilidad, visualización y monitoreo
+                de producto, de la orden al camión.
               </p>
               <p className="max-w-2xl text-pretty text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
-                Conciliación de stock de punta a punta: saldos por ubicación y
-                estado, conteos cíclicos con causa raíz, y cadena de custodia
-                con escaneo, foto, firma y geocerca en cada traspaso. La
-                diferencia entre el stock físico y el registrado deja de ser una
-                sorpresa y pasa a ser un caso con responsable.
+                Se acabó el stock fantasma, el pedido cargado dos veces y el
+                camión que sale incompleto. Cada reserva se marca en su rack,
+                cada traspaso queda firmado con geocerca y cada activo tiene un
+                responsable. Lo físico y lo registrado dejan de contradecirse.
               </p>
             </div>
 
