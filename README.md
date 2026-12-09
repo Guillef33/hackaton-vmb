@@ -10,7 +10,7 @@ El detalle del modelo de datos, los desafíos y las convenciones está en [`docs
 
 El [visor territorial](docs/MAPAS.md) se abre en `/mapa/territorio` y desde el mapa de cada empresa.
 
-El guion de 2 minutos para la hackatón, con buyer persona y Q&A de alcance, está en [`docs/PITCH-2MIN.md`](docs/PITCH-2MIN.md).
+La demo del **centro de distribución** — pedidos de varias fuentes, una orden consolidada y pallets listos para el transportista — se abre en `/centro`. El detalle y el guion de 2 minutos están en [`docs/CENTRO-DISTRIBUCION.md`](docs/CENTRO-DISTRIBUCION.md).
 
 ## Requisitos
 

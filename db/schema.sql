@@ -1350,3 +1350,200 @@ begin
     );
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Centro de distribución: recepción multicanal, consolidación y packing
+-- ---------------------------------------------------------------------------
+-- Flujo demo:
+--   1. Llegan pedidos por mail, WhatsApp, portal, teléfono y planilla.
+--   2. El bot normaliza líneas y consolida duplicados en una orden maestra.
+--   3. Reserva stock real (available -> reserved) y arma pallets.
+--   4. Entrega el manifiesto al transportista.
+-- El reset revierte las reservas y vuelve los mensajes a 'pending'.
+
+alter table items add column if not exists weight_kg numeric(10, 3) not null default 0
+  check (weight_kg >= 0);
+
+create table if not exists dc_intake_messages (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  channel text not null check (channel in ('email', 'whatsapp', 'portal', 'phone', 'csv')),
+  sender text not null,
+  external_ref text not null,
+  raw_text text not null,
+  customer text not null,
+  destination text not null,
+  -- Mismo request_key = el mismo pedido visto en otro canal (se deduplica).
+  request_key text not null default '',
+  -- Líneas ya normalizadas por el conector de cada canal.
+  lines jsonb not null default '[]'::jsonb,
+  priority_hint smallint not null default 3 check (priority_hint between 1 and 3),
+  due_at timestamptz not null,
+  status text not null default 'pending' check (status in ('pending', 'processed')),
+  dedupe_key text not null,
+  received_at timestamptz not null default now(),
+  unique (company_id, dedupe_key)
+);
+
+alter table dc_intake_messages add column if not exists request_key text not null default '';
+
+create index if not exists dc_intake_status_idx
+  on dc_intake_messages (company_id, status, received_at);
+
+create table if not exists dc_orders (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  code text not null,
+  customer text not null,
+  destination text not null,
+  priority smallint not null check (priority between 1 and 3),
+  due_at timestamptz not null,
+  status text not null default 'ready'
+    check (status in ('draft', 'picking', 'ready', 'dispatched')),
+  source_count integer not null default 0,
+  line_count integer not null default 0,
+  total_units numeric(12, 3) not null default 0,
+  total_weight_kg numeric(12, 3) not null default 0,
+  carrier text,
+  created_at timestamptz not null default now(),
+  unique (company_id, code)
+);
+
+create table if not exists dc_order_lines (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references dc_orders (id) on delete cascade,
+  item_id uuid not null references items (id),
+  sku text not null,
+  name text not null,
+  qty numeric(12, 3) not null check (qty > 0),
+  unit_weight_kg numeric(12, 3) not null default 0,
+  short_qty numeric(12, 3) not null default 0,
+  -- [{ "locationId": "...", "qty": 10 }] para poder revertir la reserva.
+  allocs jsonb not null default '[]'::jsonb
+);
+
+create index if not exists dc_order_lines_order_idx on dc_order_lines (order_id);
+
+create table if not exists dc_pallets (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references dc_orders (id) on delete cascade,
+  code text not null,
+  units numeric(12, 3) not null default 0,
+  weight_kg numeric(12, 3) not null default 0,
+  carrier text,
+  status text not null default 'packed'
+    check (status in ('packed', 'loaded', 'dispatched')),
+  created_at timestamptz not null default now(),
+  unique (order_id, code)
+);
+
+create table if not exists dc_pallet_lines (
+  id uuid primary key default gen_random_uuid(),
+  pallet_id uuid not null references dc_pallets (id) on delete cascade,
+  sku text not null,
+  name text not null,
+  qty numeric(12, 3) not null check (qty > 0)
+);
+
+create table if not exists dc_bot_runs (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies (id) on delete cascade,
+  order_id uuid references dc_orders (id) on delete set null,
+  status text not null default 'ok' check (status in ('ok', 'error')),
+  message_count integer not null default 0,
+  line_count integer not null default 0,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  duration_ms integer
+);
+
+create table if not exists dc_bot_steps (
+  id bigserial primary key,
+  run_id uuid not null references dc_bot_runs (id) on delete cascade,
+  step_no integer not null,
+  name text not null,
+  detail text not null,
+  duration_ms integer not null default 0
+);
+
+create index if not exists dc_bot_steps_run_idx on dc_bot_steps (run_id, step_no);
+
+-- Pesos unitarios para el packing del lote demo. 0 = sin dato.
+update items set weight_kg = v.weight
+from (values
+  ('FIL-010', 1.2),
+  ('VAL-002', 3.5),
+  ('EPP-GUA', 0.15),
+  ('BRI-150', 2.8),
+  ('ROD-6205', 0.12),
+  ('EPP-CAS', 0.4),
+  ('ACE-HYD', 0.9),
+  ('MOT-5HP', 45.0)
+) as v(sku, weight)
+where items.sku = v.sku and items.weight_kg = 0;
+
+-- Lote demo: cinco mensajes de cinco canales, dos de ellos con el mismo
+-- pedido (mail y portal). La consolidación debe dejar una sola orden.
+insert into dc_intake_messages (
+  company_id, channel, sender, external_ref, raw_text, customer, destination,
+  request_key, lines, priority_hint, due_at, dedupe_key, received_at
+)
+select
+  c.id,
+  m.channel,
+  m.sender,
+  m.external_ref,
+  m.raw_text,
+  'Petróleo Andino S.A.',
+  'Base Añelo',
+  m.request_key,
+  m.lines::jsonb,
+  m.priority_hint,
+  date_trunc('day', now()) + interval '6 days' + interval '11 hours',
+  m.dedupe_key,
+  now() - m.age
+from companies c
+cross join (values
+  ('email', 'Compras · Petróleo Andino', 'MAIL-4471',
+   'Hola, para la parada de la bomba 3 necesitamos el martes a las 8 en Base Añelo: 10 filtros de 10 micras y 4 válvulas de bola de 2". Confirmar disponibilidad.',
+   'REQ-ANDINO-01',
+   '[{"sku":"FIL-010","qty":10},{"sku":"VAL-002","qty":4}]',
+   1, 'MAIL-4471', interval '3 hours'),
+  ('whatsapp', 'Marcelo · Petróleo Andino', 'WA-9912',
+   'Sumá al pedido de Añelo 2 cajas de guantes anticorte (24 pares) y 6 bridas de 6". Si no llegás, avisame.',
+   'REQ-ANDINO-02',
+   '[{"sku":"EPP-GUA","qty":24},{"sku":"BRI-150","qty":6}]',
+   1, 'WA-9912', interval '2 hours 40 minutes'),
+  ('portal', 'Portal de proveedores · OC-88231', 'POR-208',
+   'Orden de compra OC-88231: filtros 10 micras x10, válvulas de bola 2" x4, rodamiento 6205 x6 y 2 motores de 5 HP.',
+   'REQ-ANDINO-01',
+   '[{"sku":"FIL-010","qty":10},{"sku":"VAL-002","qty":4},{"sku":"ROD-6205","qty":6},{"sku":"MOT-5HP","qty":2}]',
+   1, 'POR-208', interval '1 hour 50 minutes'),
+  ('phone', 'Guardia de operaciones', 'CALL-114',
+   'Llamó Andino: agregan 4 cascos y confirman la entrega del martes a las 8 en Añelo. Que no falte nada.',
+   'REQ-ANDINO-03',
+   '[{"sku":"EPP-CAS","qty":4}]',
+   2, 'CALL-114', interval '55 minutes'),
+  ('csv', 'Administración · Petróleo Andino', 'CSV-77',
+   'Planilla de reposición semanal: aceite hidráulico ISO 68 40 litros y 12 pares de guantes anticorte.',
+   'REQ-ANDINO-04',
+   '[{"sku":"ACE-HYD","qty":40},{"sku":"EPP-GUA","qty":12}]',
+   2, 'CSV-77', interval '20 minutes')
+) as m(channel, sender, external_ref, raw_text, request_key, lines, priority_hint, dedupe_key, age)
+where c.slug = '3d'
+  and not exists (
+    select 1 from dc_intake_messages where company_id = c.id
+  );
+
+-- Backfill de request_key para bases que ya tenían el lote sembrado.
+update dc_intake_messages m
+   set request_key = v.request_key
+  from (values
+    ('MAIL-4471', 'REQ-ANDINO-01'),
+    ('POR-208', 'REQ-ANDINO-01'),
+    ('WA-9912', 'REQ-ANDINO-02'),
+    ('CALL-114', 'REQ-ANDINO-03'),
+    ('CSV-77', 'REQ-ANDINO-04')
+  ) as v(dedupe_key, request_key)
+ where m.dedupe_key = v.dedupe_key
+   and m.request_key = '';

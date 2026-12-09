@@ -167,6 +167,12 @@ async function HeroActions() {
 
   return (
     <div className="flex flex-col items-start gap-3">
+      <Link
+        href="/centro"
+        className="rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
+      >
+        Abrir demo: centro de distribución →
+      </Link>
       <CompanyCreateForm
         authenticated={Boolean(session?.user)}
         canCreate={canCreate}

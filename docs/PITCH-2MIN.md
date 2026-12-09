@@ -1,5 +1,10 @@
 # Pitch de 2 minutos
 
+> **Documento del posicionamiento anterior (capa de cumplimiento).** El pivote
+> vigente es el centro de distribución: ver
+> [`docs/CENTRO-DISTRIBUCION.md`](CENTRO-DISTRIBUCION.md). Este guion se conserva
+> como referencia, no como discurso del demo actual.
+
 ## Transportista PyME de Vaca Muerta — guion, persona y Q&A de alcance
 
 | Campo | Detalle |
