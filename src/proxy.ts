@@ -8,6 +8,7 @@ export default auth.middleware({
     "/mapa",
     "/mapa/territorio",
     "/plantas",
+    "/pitch",
     "/inventario",
     "/empresas",
     "/logistica",
