@@ -38,7 +38,7 @@ export default function LazyVoicePresentation() {
   }
 
   return (
-    <div ref={ref} className="mx-auto w-full max-w-7xl px-6 py-32 text-center">
+    <div id="voz-en-vivo" ref={ref} className="mx-auto w-full max-w-7xl px-6 py-32 text-center">
       <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-zinc-400 dark:text-zinc-600">
         Presentación por voz
       </p>
