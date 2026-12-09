@@ -1,7 +1,6 @@
 import { Suspense } from "react";
+import { requireCompanyMember } from "@/lib/company-access";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getCompanyBySlug } from "@/lib/companies";
 import { getInventoryData } from "@/lib/inventory";
 import CompanyHeader from "@/components/companies/company-header";
 import InventoryWorkspace from "@/components/inventory/inventory-workspace";
@@ -36,9 +35,7 @@ async function CompanyInventoryContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const company = await getCompanyBySlug(slug);
-
-  if (!company) notFound();
+  const { company } = await requireCompanyMember(slug, `/empresas/${slug}/inventario`);
 
   const { items, locations, dashboard, movements } = await getInventoryData(
     company.id,

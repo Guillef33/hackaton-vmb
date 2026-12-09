@@ -7,6 +7,11 @@ import {
 } from "@/lib/shipments";
 
 export async function GET() {
+  // Los envíos son de todas las empresas: sin sesión no se listan.
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const shipments = await listShipments();
   return Response.json({ shipments });
 }

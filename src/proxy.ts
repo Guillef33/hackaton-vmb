@@ -2,17 +2,16 @@ import { auth } from "@/lib/auth/server";
 
 export default auth.middleware({
   loginUrl: "/login",
+  // Cada entrada abre también sus subrutas. Sin sesión solo se ven la demo del
+  // centro de distribución (empresa 3d), la cartografía pública, la planta 3D,
+  // la verificación de remitos por QR y el login. Empresas, inventario, mapas
+  // de flota, logística y cuenta exigen sesión.
   publicRoutes: [
     "/",
     "/login",
-    "/mapa",
     "/mapa/territorio",
     "/plantas",
-    "/inventario",
-    "/empresas",
-    "/logistica",
     "/centro",
-    "/cuenta",
     "/v",
     "/api/health",
     "/api/shipments",
