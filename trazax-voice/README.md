@@ -22,7 +22,7 @@ Desde la raíz del repositorio en el servidor:
 bash trazax-voice/deploy/install_existing_vps.sh /srv/trazapozo-app/repo trazapozo.tech
 ```
 
-El instalador crea el servicio `trazax-voice` en `127.0.0.1:8000`, agrega únicamente `/voz` al Caddy existente, valida la configuración antes de recargar y conserva una copia previa. El sitio principal, `/demo` y el directorio mantienen sus rutas. Genera secretos independientes en `/etc/trazax-voice.env`, con permisos de solo lectura para root; no los imprime ni los incorpora a Git.
+El instalador crea el servicio `trazax-voice` en `127.0.0.1:8000`, agrega únicamente `/voz` al Caddy existente, valida la configuración antes de recargar y conserva una copia previa. El sitio principal, `/demo` y el directorio mantienen sus rutas. Si el checkout principal restringe acceso al usuario de voz, copia el dataset a `/opt/trazax-voice/data/dispatch.sqlite` con lectura para el grupo del servicio, sin ampliar los permisos del checkout. Genera secretos independientes en `/etc/trazax-voice.env`, con permisos de solo lectura para root; no los imprime ni los incorpora a Git.
 
 Comprobar:
 

@@ -28,6 +28,16 @@ cp "$SOURCE/requirements.lock" "$APP/requirements.lock"
 python3 -m venv "$APP/.venv"
 "$APP/.venv/bin/pip" install --disable-pip-version-check -q -r "$APP/requirements.lock"
 
+# El checkout principal puede ser privado para su usuario de despliegue.
+# Copiar una referencia de solo lectura conserva sus permisos originales.
+if ! runuser -u trazax -- test -r "$DATASET"; then
+    install -d -m 750 -o root -g trazax "$APP/data"
+    if ! cmp -s "$DATASET" "$APP/data/dispatch.sqlite"; then
+        install -m 640 -o root -g trazax "$DATASET" "$APP/data/dispatch.sqlite"
+    fi
+    DATASET="$APP/data/dispatch.sqlite"
+fi
+
 export TRAZAX_DEPLOY_DATASET="$DATASET"
 python3 - <<'PY'
 import os
