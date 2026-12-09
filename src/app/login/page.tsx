@@ -1,43 +1,55 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 
 type Mode = "sign-in" | "sign-up";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("sign-in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [originRejected, setOriginRejected] = useState(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setOriginRejected(false);
     setPending(true);
 
-    const result =
-      mode === "sign-up"
-        ? await authClient.signUp.email({ email, password, name })
-        : await authClient.signIn.email({ email, password });
-
-    if (result.error) {
-      setError(result.error.message ?? "No se pudo completar la operación.");
-      setPending(false);
-      return;
+    function showError(error: unknown) {
+      const info = error && typeof error === "object" ? error : {};
+      const message = "message" in info && typeof info.message === "string" ? info.message : "";
+      if (("code" in info && info.code === "INVALID_ORIGIN") || /^invalid origin$/i.test(message)) {
+        setOriginRejected(true);
+        setError("El servicio de acceso todavía no habilitó este dominio.");
+      } else if ("name" in info && (info.name === "TimeoutError" || info.name === "AbortError")) {
+        setError("El servicio de acceso tardó demasiado en responder. Volvé a intentarlo.");
+      } else {
+        setError(message || "No se pudo conectar con el servicio de acceso. Volvé a intentarlo.");
+      }
     }
 
-    const next = new URLSearchParams(window.location.search).get("next");
-    const destination = next && next.startsWith("/") && !next.startsWith("//")
-      ? next
-      : "/publicar";
-
-    router.replace(destination);
-    router.refresh();
+    try {
+      const fetchOptions = { signal: AbortSignal.timeout(20000) };
+      const result = mode === "sign-up"
+        ? await authClient.signUp.email({ email, password, name, fetchOptions })
+        : await authClient.signIn.email({ email, password, fetchOptions });
+      if (result.error) {
+        showError(result.error);
+        return;
+      }
+      const next = new URLSearchParams(window.location.search).get("next");
+      const destination = new URL(next?.startsWith("/") ? next : "/publicar", window.location.origin);
+      window.location.replace(destination.origin === window.location.origin ? destination.href : "/publicar");
+    } catch (error) {
+      showError(error);
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -95,8 +107,13 @@ export default function LoginPage() {
             </label>
 
             {error && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
                 {error}
+                {originRejected && window.location.hostname === "trazapozo.tech" && (
+                  <a href="https://hackaton-vmb.vercel.app/login?next=/" className="mt-2 block underline">
+                    Ingresar por el dominio original de TrazaPozo
+                  </a>
+                )}
               </p>
             )}
 
