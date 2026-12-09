@@ -10,6 +10,7 @@ export default auth.middleware({
     "/plantas",
     "/inventario",
     "/empresas",
+    "/logistica",
     "/centro",
     "/cuenta",
     "/v",
