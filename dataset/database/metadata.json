@@ -1,0 +1,26 @@
+{
+  "dataset": "industrial_dispatch_demo_v1",
+  "company_name": "Empresa Industrial Demo",
+  "orders_are_synthetic": true,
+  "sha256": "4496a2a403fe1b4820a76cddd92bdbe40a6940e4b36119ef1ef4a08dfacb8d17",
+  "bytes": 181596160,
+  "table_counts": {
+    "catalog_families": 11,
+    "catalog_products": 220,
+    "delivery_outcomes": 4397,
+    "demand_order_items": 33850,
+    "depots": 1,
+    "dispatch_candidates": 291600,
+    "dispatch_decisions": 10000,
+    "industrial_order_context": 10000,
+    "inventory_movements": 12041,
+    "inventory_snapshots": 22387,
+    "order_events": 38514,
+    "order_items": 33850,
+    "orders": 10000,
+    "products": 220,
+    "training_eta": 4397,
+    "vehicles": 30,
+    "warehouse_locations": 370
+  }
+}
