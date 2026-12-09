@@ -5,7 +5,7 @@
 | Campo | Detalle |
 |---|---|
 | Objeto | Demo de 2 minutos: pedidos de varias fuentes → una orden → pallets → transportista |
-| Ruta | `/centro` |
+| Ruta | `/` (home) · `/centro` redirige a la home |
 | Alcance | Empresa demo `3d`, centro de distribución en el PIC (sector 1, lote industrial 12) |
 | Estado | Demo funcional sobre base real. Conectores de canal y packing avanzado son roadmap |
 | Documentos base | `docs/STOCK-CONTROL.md`, `docs/AGENT-HANDOFF.md` |
@@ -61,7 +61,7 @@ El costo no es administrativo: es un viaje perdido, un cliente que no recibe y u
 
 > "En este centro de distribución el pedido entra por mail, por WhatsApp, por el portal y por planilla. Alguien lo copia a mano y lo cruza con el stock. Ahí nacen los duplicados, el stock reservado dos veces y el camión que sale incompleto."
 
-*[Pantalla: `/centro`, bandeja de entrada con los 5 mensajes.]*
+*[Pantalla: home `/`, bandeja de entrada con los 5 mensajes.]*
 
 ### 0:20-0:40 — Recepción y normalización
 
@@ -114,7 +114,7 @@ El costo no es administrativo: es un viaje perdido, un cliente que no recibe y u
 npm install
 npm run db:migrate      # crea tablas dc_* y siembra el lote demo
 npm run dev
-# abrir http://localhost:3000/centro
+# abrir http://localhost:3000/
 ```
 
 **Sin Neon (base local).** `npm run db:local` levanta Postgres en PGlite en el puerto de `DATABASE_URL` (127.0.0.1) y guarda los datos en `.pglite/`. Dejarlo corriendo en otra terminal y, con las variables de `.env.development.local`, migrar y sembrar:
@@ -139,8 +139,9 @@ Crea un esquema `neon_auth` vacío para que el esquema aplique; el ingreso con N
 |---|---|
 | `db/schema.sql` | Tablas `dc_*`, pesos de ítems y seed de los 5 mensajes |
 | `src/lib/distribution-center.ts` | Consolidación, reserva, packing, estado y reset |
-| `src/app/centro/page.tsx` | Página demo |
-| `src/app/centro/dc-console.tsx` | Consola interactiva |
+| `src/app/page.tsx` | Home: página demo |
+| `src/components/dc/dc-console.tsx` | Consola interactiva |
+| `src/app/logistica/page.tsx` | Plataforma logística completa (link desde la demo) |
 | `src/app/api/dc/run/route.ts` | Ejecuta el bot |
 | `src/app/api/dc/reset/route.ts` | Reinicia la demo |
 | `src/lib/plant-layout.ts` | Ubicación → punto de la planta 3D, recorridos de picking y capa de operación |

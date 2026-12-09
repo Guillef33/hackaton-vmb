@@ -10,7 +10,7 @@ export default function PlantPage() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Centro de suministros en el Parque Industrial Capital</h1>
         <div className="flex gap-4">
-          <Link className="text-sm font-medium underline underline-offset-4" href="/centro">
+          <Link className="text-sm font-medium underline underline-offset-4" href="/">
             Ver la operación del centro
           </Link>
           <Link className="text-sm font-medium underline underline-offset-4" href="/mapa/territorio">

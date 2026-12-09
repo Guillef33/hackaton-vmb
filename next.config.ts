@@ -48,6 +48,8 @@ const nextConfig: NextConfig = {
         destination: "/empresas/3d/:path*",
         permanent: false,
       },
+      // La demo del centro de distribución pasó a ser la home.
+      { source: "/centro", destination: "/", permanent: true },
     ];
   },
 };

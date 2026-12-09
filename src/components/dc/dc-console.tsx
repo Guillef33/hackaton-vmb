@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import type {
   DcChannel,
   DcMessage,
@@ -8,7 +9,6 @@ import type {
   DcPallet,
   DcState,
 } from "@/lib/distribution-center";
-import Link from "next/link";
 import PlantViewer from "@/components/plant/plant-viewer";
 import { overlayFromOrder, type PlantOverlay } from "@/lib/plant-layout";
 
@@ -152,9 +152,17 @@ export default function DcConsole({
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-6 py-10">
           <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-start">
             <div className="flex max-w-3xl flex-col gap-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-orange-600 dark:text-orange-400">
-                Demo · {state.center}
-              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-orange-600 dark:text-orange-400">
+                  Demo · {state.center}
+                </p>
+                <Link
+                  href="/logistica"
+                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500 underline-offset-4 hover:text-zinc-900 hover:underline dark:text-zinc-400 dark:hover:text-zinc-100"
+                >
+                  Plataforma logística →
+                </Link>
+              </div>
               <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
                 Cinco mensajes.{" "}
                 <span className="text-orange-600 dark:text-orange-400">
