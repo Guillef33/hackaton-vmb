@@ -8,9 +8,9 @@ import { listCompanies, type Company } from "@/lib/companies";
 import CompanyCreateForm from "@/components/companies/company-create-form";
 
 export const metadata: Metadata = {
-  title: "Logística · Centro de operaciones",
+  title: "TrazaX · Plataforma logística",
   description:
-    "Multiempresa de logística Oil & Gas: plantas 3D, stock, flota y distribución.",
+    "Gemelo digital para centros de distribución Oil & Gas: trazabilidad, visualización y monitoreo de producto de punta a punta.",
 };
 
 const MODE_LABEL: Record<Company["distribution_mode"], string> = {
@@ -204,7 +204,7 @@ export default function LogisticaPage() {
           <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div className="flex max-w-3xl flex-col gap-5">
               <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-orange-600 dark:text-orange-400">
-                3D · Centro de operaciones
+                TrazaX · Gemelo digital de tu operación
               </p>
               <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
                 Un centro de control para{" "}

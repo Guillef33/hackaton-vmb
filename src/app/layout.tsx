@@ -17,9 +17,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "3D · Centro de operaciones",
+  title: "TrazaX · Gemelo digital y trazabilidad",
   description:
-    "Multiempresa de logística Oil & Gas: plantas 3D, stock, flota y distribución.",
+    "Gemelo digital para centros de distribución Oil & Gas: trazabilidad, visualización y monitoreo de producto de punta a punta.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

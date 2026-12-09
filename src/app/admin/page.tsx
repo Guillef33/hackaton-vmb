@@ -53,7 +53,7 @@ async function AdminContent() {
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-6 py-10">
       <div className="flex flex-col gap-2">
         <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-orange-600 dark:text-orange-400">
-          3D · Administración
+          TrazaX · Administración
         </p>
         <h1 className="text-3xl font-semibold tracking-tight">
           Usuarios y empresas
