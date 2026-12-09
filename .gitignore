@@ -42,6 +42,9 @@ yarn-error.log*
 next-env.d.ts
 .neon
 
+# Base local de desarrollo (npm run db:local)
+/.pglite/
+
 # Demo dataset: version the compressed database, not local SQLite/cache files.
 /dataset/database/*.sqlite
 /dataset/database/*.sqlite-*
