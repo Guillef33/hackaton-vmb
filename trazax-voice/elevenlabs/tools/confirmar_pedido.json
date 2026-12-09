@@ -1,0 +1,51 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "confirmar_pedido",
+    "description": "Confirma (reserva stock y arma el recorrido de picking) o cancela el pedido. Llamar SOLO después de un 'sí', 'confirmá' o 'cancelá' explícito del operario.",
+    "response_timeout_secs": 10,
+    "pre_tool_speech": "auto",
+    "tool_call_sound": "typing",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "https://trazapozo.tech/voz/tools/confirmar_pedido",
+      "method": "POST",
+      "request_headers": {
+        "X-TrazaX-Key": "CAMBIAR_CLAVE"
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Parámetros de confirmar_pedido",
+        "properties": {
+          "pedido_id": {
+            "type": "string",
+            "description": "Número de pedido si el operario lo dice (ej. '101'). Si no, dejar vacío: se usa el pedido abierto."
+          },
+          "accion": {
+            "type": "string",
+            "enum": [
+              "confirmar",
+              "cancelar"
+            ],
+            "description": "Qué hacer con el pedido."
+          },
+          "aceptar_parcial": {
+            "type": "boolean",
+            "description": "true solo si el operario aceptó llevar lo disponible y dejar el resto pendiente."
+          },
+          "conversation_id": {
+            "type": "string",
+            "dynamic_variable": "system__conversation_id"
+          },
+          "operario_id": {
+            "type": "string",
+            "dynamic_variable": "operario_id"
+          }
+        },
+        "required": [
+          "accion"
+        ]
+      }
+    }
+  }
+}

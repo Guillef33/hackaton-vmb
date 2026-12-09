@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101c29">
+  <title>TrazaX · Pedidos por voz</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0c1420;--card:#142235;--line:#2c4059;--muted:#a8b9cd;--accent:#75e7c1;--text:#f1f6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:24px 18px 60px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-size:25px;font-weight:800;letter-spacing:-1px}.brand span{color:var(--accent)}.badge{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:5px 10px;border-radius:99px}h1{font-size:clamp(27px,6vw,39px);line-height:1.15;margin:30px 0 12px}p{margin:10px 0}.muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:19px;padding:19px;margin-top:20px}.controls{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:24px}button{font:inherit;font-weight:750;cursor:pointer;border:1px solid var(--line);border-radius:14px;padding:18px;background:#20324a;color:var(--text);min-height:60px}button.primary{background:var(--accent);color:#0a281f;border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}.controls .primary{font-size:20px}#status{margin:16px 0;color:var(--accent);min-height:26px}.pulse{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);margin-right:8px}.listening .pulse{animation:beat 1s infinite}@keyframes beat{50%{opacity:.3;transform:scale(1.6)}}.label{text-transform:uppercase;letter-spacing:1.4px;font-size:11px;color:var(--muted);font-weight:750}#heard{font-size:20px;min-height:31px}#answer{font-size:21px;white-space:pre-line}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.actions button{flex:1;min-width:100px;padding:13px}.stop{border-left:3px solid var(--accent);padding:10px 13px;margin:12px 0;background:#102033;border-radius:0 9px 9px 0}.stop b{display:block}.small{font-size:13px;color:var(--muted)}.examples{display:flex;gap:8px;flex-wrap:wrap}.examples button{font-size:14px;padding:10px 13px;min-height:46px;font-weight:550}details{margin-top:24px;color:var(--muted)}input{width:100%;border:1px solid var(--line);border-radius:10px;background:#0a1421;padding:15px;color:var(--text);font:inherit;margin:12px 0}form button{width:100%}#notice{color:#ffc97b;font-size:14px}#order-meta{color:var(--muted);font-size:14px}#history{font-size:14px}.history-entry{border-top:1px solid var(--line);padding:10px 0}footer{margin-top:24px;font-size:12px;color:var(--muted)}[hidden]{display:none!important}
+  </style>
+</head>
+<body><main>
+  <header><div class="brand">Traza<span>X</span></div><span class="badge">Demo · datos simulados</span></header>
+  <h1>OK TrazaX.<br>Tu pedido, en pantalla.</h1>
+  <p class="muted">Activá el micrófono una vez. Después pedí y confirmá con la voz, sin tocar la pantalla.</p>
+  <p><a href="/" style="color:var(--accent)">Ver los pedidos en la pantalla principal →</a></p>
+  <div class="controls"><button id="start" class="primary" disabled>Activar manos libres</button><button id="stop" disabled>Detener</button></div>
+  <p id="status" role="status"><span class="pulse"></span>Conectando con el depósito…</p>
+  <p id="notice" role="alert"></p>
+  <section class="card"><div class="label">Tu pedido</div><p id="heard">Esperando tu voz.</p>
+    <div class="label" style="margin-top:18px">Respuesta del depósito</div><p id="answer" aria-live="polite">El servidor verificará el stock antes de confirmar.</p>
+    <div class="actions"><button id="confirm" disabled>Confirmar pedido</button><button id="picked" disabled>Listo</button><button id="repeat" disabled>Repetir</button></div>
+  </section>
+  <section id="plan-card" class="card" hidden><div class="label">Plan de preparación</div><p id="order-meta"></p><div id="plan"></div></section>
+  <section class="card"><div class="label">Probá decir</div><div class="examples" style="margin-top:12px">
+    <button data-example="¿Cuántas bridas tres hay?">¿Cuántas bridas tres hay?</button>
+    <button data-example="OK TrazaX, requiero cuatro kits de contención doce y dos eslingas tres para Loma Campana urgente">Pedido del guion</button>
+    <button data-example="Necesito veinte bridas tres">Pedido con faltante</button>
+  </div></section>
+  <details><summary>También podés escribir una prueba</summary><form id="text-form"><label for="text">Pedido o consulta</label><input id="text" autocomplete="off" maxlength="500" placeholder="Necesito cuatro kits de contención doce"><button type="submit">Consultar al depósito</button></form></details>
+  <details><summary>Conversación reciente</summary><div id="history"></div></details>
+  <footer id="connection">Decí: «OK TrazaX, requiero cuatro kits de contención doce y dos eslingas tres para Loma Campana, urgente». Después: «Sí, confirmo el pedido». Mantené Chrome abierto y la pantalla encendida. Datos simulados; voz del teléfono.</footer>
+</main><script src="./app.js?v=presentation-6" type="module"></script></body></html>

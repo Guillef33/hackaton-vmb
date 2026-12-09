@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DC_COMPANY_SLUG, getDcState } from "@/lib/distribution-center";
 import DcConsole from "@/components/dc/dc-console";
+import LazyVoicePresentation from "@/components/dc/voice-presentation-lazy";
 
 export const metadata: Metadata = {
-  title: "Centro de distribución · Demo",
+  title: "TrazaX · Gemelo digital y trazabilidad",
   description:
-    "Recepción multicanal, consolidación de pedidos y packing automático en un solo flujo.",
+    "Centro de distribución potenciado por IA: gemelo digital, trazabilidad y pedidos por voz en vivo.",
 };
 
 function PageSkeleton() {
@@ -36,6 +37,7 @@ export default function HomePage() {
       <Suspense fallback={<PageSkeleton />}>
         <DcContent />
       </Suspense>
+      <LazyVoicePresentation />
     </main>
   );
 }

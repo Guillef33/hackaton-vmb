@@ -8,9 +8,9 @@ import { listCompanies, type Company } from "@/lib/companies";
 import CompanyCreateForm from "@/components/companies/company-create-form";
 
 export const metadata: Metadata = {
-  title: "Logística · Centro de operaciones",
+  title: "TrazaX · Plataforma logística",
   description:
-    "Multiempresa de logística Oil & Gas: plantas 3D, stock, flota y distribución.",
+    "Gemelo digital para centros de distribución Oil & Gas: trazabilidad, visualización y monitoreo de producto de punta a punta.",
 };
 
 const MODE_LABEL: Record<Company["distribution_mode"], string> = {
@@ -204,26 +204,26 @@ export default function LogisticaPage() {
           <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div className="flex max-w-3xl flex-col gap-5">
               <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-orange-600 dark:text-orange-400">
-                3D · Centro de operaciones
+                TrazaX · Gemelo digital de tu operación
               </p>
               <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
-                Un centro de control para{" "}
+                Tu operación entera, en un{" "}
                 <span className="text-orange-600 dark:text-orange-400">
-                  cada operación
+                  gemelo digital
                 </span>
-                .
+                . Cada producto, trazado de punta a punta.
               </h1>
               <p className="max-w-2xl text-pretty text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-                Empresas, plantas industriales, stock y flota en un solo lugar.
-                Cada compañía tiene su planta 3D, su inventario y su esquema de
-                distribución, propio o tercerizado.
+                TrazaX crea un gemelo digital de cada planta y centro de
+                distribución. Sobre él ves el stock en tiempo real, quién lo
+                mueve y en qué estado: trazabilidad, visualización y monitoreo
+                de producto, de la orden al camión.
               </p>
               <p className="max-w-2xl text-pretty text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
-                Conciliación de stock de punta a punta: saldos por ubicación y
-                estado, conteos cíclicos con causa raíz, y cadena de custodia
-                con escaneo, foto, firma y geocerca en cada traspaso. La
-                diferencia entre el stock físico y el registrado deja de ser una
-                sorpresa y pasa a ser un caso con responsable.
+                Se acabó el stock fantasma, el pedido cargado dos veces y el
+                camión que sale incompleto. Cada reserva se marca en su rack,
+                cada traspaso queda firmado con geocerca y cada activo tiene un
+                responsable. Lo físico y lo registrado dejan de contradecirse.
               </p>
             </div>
 

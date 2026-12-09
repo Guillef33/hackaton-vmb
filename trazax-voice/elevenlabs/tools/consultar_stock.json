@@ -1,0 +1,30 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "consultar_stock",
+    "description": "Consulta disponibilidad y ubicación de UN producto. Usar cuando el operario pregunta '¿cuánto hay de...?', '¿dónde está...?' o '¿hay...?'. No crea pedidos.",
+    "response_timeout_secs": 10,
+    "pre_tool_speech": "auto",
+    "tool_call_sound": "typing",
+    "api_schema": {
+      "url": "https://trazapozo.tech/voz/tools/consultar_stock",
+      "method": "POST",
+      "request_headers": {
+        "X-TrazaX-Key": "CAMBIAR_CLAVE"
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Parámetros de consultar_stock",
+        "properties": {
+          "producto": {
+            "type": "string",
+            "description": "Producto con variante o código, ej. 'brida 3'."
+          }
+        },
+        "required": [
+          "producto"
+        ]
+      }
+    }
+  }
+}

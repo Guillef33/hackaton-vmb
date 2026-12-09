@@ -8,9 +8,14 @@ export default auth.middleware({
   // de flota, logística y cuenta exigen sesión.
   publicRoutes: [
     "/",
+    "/presentacion",
     "/login",
     "/mapa/territorio",
     "/plantas",
+    "/pitch",
+    "/inventario",
+    "/empresas",
+    "/logistica",
     "/centro",
     "/v",
     "/api/health",

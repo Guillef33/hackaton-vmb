@@ -1,0 +1,4 @@
+# Caddy saca y renueva el certificado HTTPS solo (el DNS de voz.tudominio.com debe apuntar al VPS)
+voz.tudominio.com {
+    reverse_proxy 127.0.0.1:8000
+}

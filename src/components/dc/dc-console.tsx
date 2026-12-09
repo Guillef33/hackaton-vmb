@@ -154,7 +154,7 @@ export default function DcConsole({
             <div className="flex max-w-3xl flex-col gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-orange-600 dark:text-orange-400">
-                  Demo · {state.center}
+                  TrazaX · Gemelo digital · {state.center}
                 </p>
                 <Link
                   href="/logistica"
@@ -162,18 +162,25 @@ export default function DcConsole({
                 >
                   Plataforma logística →
                 </Link>
+                <a
+                  href="/presentacion"
+                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-orange-600 underline-offset-4 hover:underline dark:text-orange-400"
+                >
+                  Pedidos por voz en vivo →
+                </a>
               </div>
               <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
-                Cinco mensajes.{" "}
+                5 mensajes. 1 orden. 2 pallets.{" "}
                 <span className="text-orange-600 dark:text-orange-400">
-                  Una orden.
-                </span>{" "}
-                Dos pallets.
+                  Trazados y a la vista.
+                </span>
               </h1>
               <p className="max-w-2xl text-pretty text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
-                El bot recibe pedidos por mail, WhatsApp, portal, teléfono y
-                planilla; consolida los duplicados, reserva stock real y entrega
-                el manifiesto armado al transportista.
+                Los pedidos entran por mail, WhatsApp, portal, teléfono y
+                planilla. TrazaX los consolida, reserva stock real y muestra en
+                la planta 3D dónde está cada pieza, qué pallet se arma y qué sube
+                al camión. Menos stock fantasma, menos viajes incompletos, menos
+                pozos parados.
               </p>
             </div>
 
