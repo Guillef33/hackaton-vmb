@@ -29,16 +29,17 @@ function controls() {
 
 function scheduleListen(delay = 500) {
   clearTimeout(restartTimer);
-  if (active && !busy && !speaking) restartTimer = setTimeout(listen, delay);
+  if (active && !busy && !speaking && document.visibilityState !== "hidden") restartTimer = setTimeout(listen, delay);
 }
 
 function listen() {
-  if (!active || busy || speaking || !recognition) return;
+  if (!active || busy || speaking || !recognition || document.visibilityState === "hidden") return;
   try { recognition.start(); idleStatus(); }
   catch (error) { if (error.name !== "InvalidStateError") { $("notice").textContent = "Tocá iniciar para retomar el micrófono."; active = false; controls(); } }
 }
 
 function say(message) {
+  if (document.visibilityState === "hidden") return;
   if (!("speechSynthesis" in window)) { scheduleListen(); return; }
   clearTimeout(restartTimer);
   recognition?.abort();
@@ -172,6 +173,10 @@ $("repeat").onclick = () => { if (lastResponse) say(lastResponse.mensaje_voz); }
 $("text-form").onsubmit = (event) => { event.preventDefault(); send($("text").value); $("text").value = ""; };
 document.querySelectorAll("[data-example]").forEach((button) => { button.onclick = () => send(button.dataset.example, "ejemplo"); });
 document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "hidden") {
+    clearTimeout(restartTimer); recognition?.abort(); speechSynthesis?.cancel(); speaking = false;
+    return;
+  }
   if (document.visibilityState === "visible" && active) {
     try { window.trazaxWakeLock = await navigator.wakeLock?.request("screen"); } catch (_) {}
     scheduleListen();
