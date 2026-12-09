@@ -4,7 +4,8 @@ export function normalizedSpeech(text) {
 
 export function extractWake(text) {
   const normalized = normalizedSpeech(text);
-  const match = /(?:^|\s)(?:okay|okey|okei|ok|o k)\s*(?:trazax|trazacs|trazas|trasax|traza(?:\s+(?:equis|ex|x))?)\b\s*/.exec(normalized);
+  // El TCL de la demo transcribe la marca como "Okay Sax".
+  const match = /(?:^|\s)(?:okay|okey|okei|ok|o k)\s*(?:trazax|trazacs|trazaks|trazas|trasax|sax|traza(?:\s+(?:equis|ex|x))?)\b\s*/.exec(normalized);
   return match ? { detected: true, command: normalized.slice(match.index + match[0].length).trim() } : { detected: false, command: normalized };
 }
 

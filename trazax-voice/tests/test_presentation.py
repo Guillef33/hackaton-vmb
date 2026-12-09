@@ -67,7 +67,7 @@ def test_new_rehearsal_preserves_history_and_releases_open_reservations(client):
     assert main.engine.store.recent_orders()[0]["status"] == "cancelado"
 
 
-@pytest.mark.parametrize("prefix", ["OK TrazaX", "okay traza equis", "ok traza x", "oktrazax"])
+@pytest.mark.parametrize("prefix", ["OK TrazaX", "okay traza equis", "ok traza x", "oktrazax", "Okay Sax", "OK trazaks"])
 def test_wake_word_variants_are_not_mistaken_for_a_product(client, prefix):
     assert voice(client, f"{prefix}, requiero dos kits de contención doce")["estado"] == "listo_para_confirmar"
 

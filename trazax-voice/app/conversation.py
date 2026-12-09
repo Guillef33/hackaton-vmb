@@ -40,7 +40,7 @@ class Conversation:
     def _dispatch(self, conv, text, last):
         e = self.engine
         n = words_to_numbers(normalize(text))
-        n = re.sub(r"^(?:okay|okey|okei|ok|o k)\s*(?:trazax|trazacs|trazas|trasax|traza(?: equis| ex| x)?)\b\s*", "", n).strip()
+        n = re.sub(r"^(?:okay|okey|okei|ok|o k)\s*(?:trazax|trazacs|trazaks|trazas|trasax|sax|traza(?: equis| ex| x)?)\b\s*", "", n).strip()
         if not n:
             return envelope(True, "escuchando", "Te escucho. ¿Qué productos necesitás?", "escuchar")
         order = e.store.find_open_order(conv, None)
