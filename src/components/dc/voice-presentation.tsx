@@ -37,7 +37,7 @@ export default function VoicePresentation() {
       running = true;
       const current = generation.current;
       try {
-        const response = await fetch("/voz/api/presentation", { cache: "no-store", signal: controller.signal });
+        const response = await fetch(`/voz/api/presentation?poll=${Date.now()}`, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]) });
         if (!response.ok) throw new Error("Sin conexión con el depósito");
         const next = await response.json() as VoicePresentationState;
         if (!next.ok) throw new Error("Sin datos del depósito");
