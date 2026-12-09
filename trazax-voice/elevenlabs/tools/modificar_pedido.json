@@ -1,0 +1,70 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "modificar_pedido",
+    "description": "Corrige el pedido en borrador: cambiar cantidad, quitar (cantidad 0), agregar, sustituir (quitar uno y agregar otro), elegir la variante que se pidió aclarar, o cambiar destino/prioridad. Enviar SOLO las líneas que cambian.",
+    "response_timeout_secs": 10,
+    "pre_tool_speech": "auto",
+    "tool_call_sound": "typing",
+    "api_schema": {
+      "url": "https://trazapozo.tech/voz/tools/modificar_pedido",
+      "method": "POST",
+      "request_headers": {
+        "X-TrazaX-Key": "CAMBIAR_CLAVE"
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Parámetros de modificar_pedido",
+        "properties": {
+          "pedido_id": {
+            "type": "string",
+            "description": "Número de pedido si el operario lo dice (ej. '101'). Si no, dejar vacío: se usa el pedido abierto."
+          },
+          "cambios": {
+            "type": "array",
+            "description": "Solo las líneas que cambian.",
+            "items": {
+              "type": "object",
+              "description": "Línea del pedido",
+              "required": [
+                "producto"
+              ],
+              "properties": {
+                "producto": {
+                  "type": "string",
+                  "description": "Producto tal como lo dijo el operario, con su variante o código, SIN la cantidad. Ej: 'brida 3', 'válvula de tapón 12', 'AP 7', 'aceite 4'."
+                },
+                "cantidad": {
+                  "type": "integer",
+                  "description": "Unidades. En modificar_pedido, 0 = quitar la línea."
+                }
+              }
+            }
+          },
+          "destino": {
+            "type": "string",
+            "description": "Nuevo destino, si cambia."
+          },
+          "prioridad": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "alta",
+              "urgente"
+            ],
+            "description": "Nueva prioridad, si cambia."
+          },
+          "conversation_id": {
+            "type": "string",
+            "dynamic_variable": "system__conversation_id"
+          },
+          "operario_id": {
+            "type": "string",
+            "dynamic_variable": "operario_id"
+          }
+        },
+        "required": []
+      }
+    }
+  }
+}

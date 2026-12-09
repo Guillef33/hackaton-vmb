@@ -1,0 +1,68 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "crear_pedido",
+    "description": "Crea un pedido NUEVO con uno o más productos y cantidades. Llamar recién cuando el operario terminó de dictar. Devuelve el pedido validado contra stock y, si hace falta, preguntas pendientes (variante ambigua, producto no encontrado, stock insuficiente). NO confirma ni reserva.",
+    "response_timeout_secs": 10,
+    "pre_tool_speech": "auto",
+    "tool_call_sound": "typing",
+    "api_schema": {
+      "url": "https://trazapozo.tech/voz/tools/crear_pedido",
+      "method": "POST",
+      "request_headers": {
+        "X-TrazaX-Key": "CAMBIAR_CLAVE"
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Parámetros de crear_pedido",
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Productos y cantidades dictados.",
+            "items": {
+              "type": "object",
+              "description": "Línea del pedido",
+              "required": [
+                "producto"
+              ],
+              "properties": {
+                "producto": {
+                  "type": "string",
+                  "description": "Producto tal como lo dijo el operario, con su variante o código, SIN la cantidad. Ej: 'brida 3', 'válvula de tapón 12', 'AP 7', 'aceite 4'."
+                },
+                "cantidad": {
+                  "type": "integer",
+                  "description": "Unidades. En modificar_pedido, 0 = quitar la línea."
+                }
+              }
+            }
+          },
+          "destino": {
+            "type": "string",
+            "description": "Destino o cliente si lo dijo (ej. 'Pozo Loma Campana', 'muelle 2')."
+          },
+          "prioridad": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "alta",
+              "urgente"
+            ],
+            "description": "urgente si dice urgente, crítico o parada de planta."
+          },
+          "conversation_id": {
+            "type": "string",
+            "dynamic_variable": "system__conversation_id"
+          },
+          "operario_id": {
+            "type": "string",
+            "dynamic_variable": "operario_id"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      }
+    }
+  }
+}

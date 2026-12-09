@@ -1,0 +1,51 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "picking",
+    "description": "Guía la preparación parada por parada. 'listo' cuando tomó lo indicado; 'repetir' si pide que repitas; 'faltante' si en la ubicación hay menos de lo indicado (mandar cantidad_encontrada).",
+    "response_timeout_secs": 10,
+    "pre_tool_speech": "auto",
+    "tool_call_sound": "typing",
+    "api_schema": {
+      "url": "https://trazapozo.tech/voz/tools/picking",
+      "method": "POST",
+      "request_headers": {
+        "X-TrazaX-Key": "CAMBIAR_CLAVE"
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Parámetros de picking",
+        "properties": {
+          "pedido_id": {
+            "type": "string",
+            "description": "Número de pedido si el operario lo dice (ej. '101'). Si no, dejar vacío: se usa el pedido abierto."
+          },
+          "accion": {
+            "type": "string",
+            "enum": [
+              "listo",
+              "repetir",
+              "faltante"
+            ],
+            "description": "Evento del operario."
+          },
+          "cantidad_encontrada": {
+            "type": "integer",
+            "description": "Solo con 'faltante': unidades que encontró."
+          },
+          "conversation_id": {
+            "type": "string",
+            "dynamic_variable": "system__conversation_id"
+          },
+          "operario_id": {
+            "type": "string",
+            "dynamic_variable": "operario_id"
+          }
+        },
+        "required": [
+          "accion"
+        ]
+      }
+    }
+  }
+}
