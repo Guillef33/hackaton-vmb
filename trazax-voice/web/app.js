@@ -42,7 +42,7 @@ function say(message) {
   if (!("speechSynthesis" in window)) { scheduleListen(); return; }
   clearTimeout(restartTimer);
   recognition?.abort();
-  speaking = true; speechSynthesis.cancel();
+  speaking = true; speechStarted = false; speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(message);
   lastUtterance = utterance;
   utterance.lang = "es-AR"; utterance.rate = 0.96;
@@ -53,7 +53,8 @@ function say(message) {
   const finish = () => { if (lastUtterance !== utterance) return; speaking = false; controls(); if (active) { idleStatus(); scheduleListen(700); } else status("Listo. Podés activar el micrófono o hacer otra consulta."); };
   utterance.onend = finish;
   utterance.onerror = (event) => { if (event.error !== "interrupted" && event.error !== "canceled") $("notice").textContent = "No salió el audio. La respuesta queda en pantalla; tocá Repetir."; finish(); };
-  speechSynthesis.speak(utterance);
+  speechSynthesis.resume(); speechSynthesis.speak(utterance);
+  setTimeout(() => { if (lastUtterance === utterance && speaking && !speechStarted) { $("notice").textContent = "El teléfono no inició el audio. Revisá el volumen multimedia y volvé a activar manos libres."; speechSynthesis.cancel(); finish(); } }, 5000);
   controls();
 }
 
@@ -156,11 +157,13 @@ if (SpeechRecognition && window.isSecureContext) {
   };
 } else $("notice").textContent = "Para voz abrí esta página en Chrome con HTTPS. También podés escribir una prueba.";
 
-$("start").onclick = async () => {
+$("start").onclick = () => {
   $("notice").textContent = ""; active = true; voiceFailures = 0; followupUntil = 0;
-  try { const wake = await navigator.wakeLock?.request("screen"); window.trazaxWakeLock = wake; } catch (_) {}
+  navigator.wakeLock?.request("screen").then((wake) => { window.trazaxWakeLock = wake; }).catch(() => {});
   if (!recognition) { active = false; $("text").closest("details").open = true; $("text").focus(); controls(); return; }
-  speechSynthesis?.cancel(); speaking = false; listen(); controls();
+  speechSynthesis?.cancel(); speaking = false;
+  // Desbloquear la voz dentro del gesto inicial en Chrome/Android.
+  say("Traza equis listo. Decí OK Traza equis y los productos que necesitás."); controls();
 };
 $("stop").onclick = () => { active = false; clearTimeout(restartTimer); recognition?.abort(); speechSynthesis?.cancel(); speaking = false; window.trazaxWakeLock?.release(); status("Conversación detenida."); controls(); };
 $("confirm").onclick = () => send("confirmo", "boton");
