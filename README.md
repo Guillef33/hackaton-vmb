@@ -10,6 +10,8 @@ El detalle del modelo de datos, los desafíos y las convenciones está en [`docs
 
 El [visor territorial](docs/MAPAS.md) se abre en `/mapa/territorio` y desde el mapa de cada empresa.
 
+El guion de 2 minutos para la hackatón, con buyer persona y Q&A de alcance, está en [`docs/PITCH-2MIN.md`](docs/PITCH-2MIN.md).
+
 ## Requisitos
 
 - Node.js 22+
